@@ -82,6 +82,20 @@ The model files are in the releases of
 [Pretrained models](https://mushroomfire.github.io/mirap/models/) describes them and
 which one to use. The training inputs are in [`examples/`](examples).
 
+## Tests
+
+The tests check the forces and virials against finite differences of the energy,
+and `pair_style mirap/kk` against the PyTorch model (energies, forces, virials and
+per-atom quantities, on one and several MPI ranks). Coverage of mirap 1.0:
+
+| code | run on | coverage |
+|---|---|---|
+| Python package | CPUs (every push) | 87 % |
+| Python package | NVIDIA GPUs (two V100, multi-GPU training included) | 90 % |
+| `pair_style mirap/kk` | CPUs (Kokkos OpenMP build) | 73 % of lines, 91 % of branches |
+
+Most of the pair style's lines not covered on CPUs run only on GPUs.
+
 ## Citation
 
 If you use MIRAP, please cite:
