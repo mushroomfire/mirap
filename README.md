@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/mushroomfire/mirap/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/mushroomfire/mirap/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://codecov.io/gh/mushroomfire/mirap"><img alt="coverage" src="https://codecov.io/gh/mushroomfire/mirap/graph/badge.svg"></a>
   <a href="https://mushroomfire.github.io/mirap/"><img alt="docs" src="https://img.shields.io/badge/docs-online-blue"></a>
   <a href="https://pypi.org/project/pymirap/"><img alt="PyPI" src="https://img.shields.io/pypi/v/pymirap"></a>
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
