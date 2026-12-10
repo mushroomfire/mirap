@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/mushroomfire/mirap/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/mushroomfire/mirap/actions/workflows/tests.yml/badge.svg"></a>
   <a href="https://mushroomfire.github.io/mirap/"><img alt="docs" src="https://img.shields.io/badge/docs-online-blue"></a>
-  <a href="https://pypi.org/project/mirap/"><img alt="PyPI" src="https://img.shields.io/pypi/v/mirap"></a>
+  <a href="https://pypi.org/project/pymirap/"><img alt="PyPI" src="https://img.shields.io/pypi/v/pymirap"></a>
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
   <a href="https://github.com/mushroomfire/mirap/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/mushroomfire/mirap?style=social"></a>
 </p>
@@ -36,10 +36,10 @@ simulations of large systems on GPUs.
 ## Install
 
 Install [PyTorch](https://pytorch.org/get-started/locally/) for your CUDA,
-ROCm or CPU setup first, then mirap:
+ROCm or CPU setup first, then mirap (installed as `pymirap`, imported as `mirap`):
 
 ```bash
-pip install mirap            # or "mirap[ase]" for the ASE calculator
+pip install pymirap          # or "pymirap[ase]" for the ASE calculator
 ```
 
 Molecular dynamics needs LAMMPS with the pair style `mirap/kk`, built from the

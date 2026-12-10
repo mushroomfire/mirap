@@ -3,7 +3,7 @@ requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mirap"
+name = "pymirap"
 version = "1.0.0"
 description = "MIRAP machine-learning interatomic potentials: training, active learning and molecular dynamics kernels"
 authors = [{ name = "Yongchao Wu", email = "934313174@qq.com" }]

@@ -15,13 +15,14 @@ Requirements: Python ≥ 3.11 and PyTorch ≥ 2.9.
 1. Install PyTorch for your hardware (CUDA, ROCm or CPU), following
    [pytorch.org](https://pytorch.org/get-started/locally/). Install it
    first: otherwise `pip` installs its default PyTorch build.
-2. Install mirap:
+2. Install mirap (the package on PyPI is `pymirap`; it is imported as `mirap`
+   and installs the `mirap` command):
 
 ```bash
-pip install mirap
+pip install pymirap
 ```
 
-`pip install "mirap[ase]"` also installs ASE, for the ASE calculator
+`pip install "pymirap[ase]"` also installs ASE, for the ASE calculator
 (`mirap.calculator`) and the OMat24 data conversion.
 
 Optional components:
