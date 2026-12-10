@@ -140,9 +140,13 @@ class _Element:
         return 0 if self.V is None else self.V.shape[1]
 
     def project(self, b):
-        """Whitened coordinates (n, r) and out-of-subspace norm (n,) of rows ``b``."""
+        """Whitened coordinates (n, r) and out-of-subspace norm (n,) of rows ``b``;
+        the norm is 0 when the subspace is the whole space (|b|^2 - |y|^2 would
+        leave only round-off)."""
         y = b @ self.V
-        r2 = torch.linalg.vector_norm(b, dim=1) ** 2 - torch.linalg.vector_norm(y, dim=1) ** 2
+        if self.V.shape[1] == self.V.shape[0]:
+            return y * self.scale, b.new_zeros(b.shape[0])
+        r2 =torch.linalg.vector_norm(b, dim=1) ** 2 - torch.linalg.vector_norm(y, dim=1) ** 2
         return y * self.scale, torch.sqrt(torch.clamp(r2, min=0.0))
 
     def coefficients(self, x):
@@ -290,7 +294,7 @@ def _seed(e: _Element, G, n_rows: int, b_s, src_s, rcond: float, init_rows: int,
     e.V = vec[:, :r].contiguous()
     e.scale = 1.0 / torch.sqrt(lam[:r] / n_rows)
     x, res = e.project(b_s)
-    # the floor: with r = K the residuals are round-off, which must not grade as extrapolation
+    # the floor: residuals of round-off size must not grade as extrapolation (with r = K they are 0)
     e.res_max = max(float(res.max()), 1e-6 * float(torch.sqrt(lam[0] / n_rows)))
     n_init = min(x.shape[0], max(init_rows * r, r))
     keep = e.init_from_rows(x[:n_init], src_s[:n_init])

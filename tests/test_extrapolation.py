@@ -196,6 +196,9 @@ def test_grade_of_training_and_new_structures(tmp_path, model_file, active_set, 
     compressed cells (never seen) grade far above 1."""
     g = mext.compute_gamma(model_file, active_set, DATA, dtype="float64", per_atom=True, log=lambda s: None)
     assert float(g["gamma"].max()) <= 1.01 + 1e-9 and float(g["gamma_res"].max()) <= 1.0 + 1e-9
+    aset = mext.ActiveSet.load(active_set, mext._load(model_file, "cpu", "float64"))
+    if all(e.r == e.V.shape[0] for e in aset.elements if e.r):   # (subspaces of the whole space: no residual)
+        assert not g["gamma_res_atoms"].any()
     assert g["gamma_atoms"].shape[0] == g["natoms"].sum()
     k = int(np.argmax(g["grade"]))
     first = int(g["natoms"][:k].sum())

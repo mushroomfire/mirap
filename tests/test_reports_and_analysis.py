@@ -428,9 +428,10 @@ def test_cli_grade_output_equals_the_python_api(tmp_path, files, train_frames):
     pool = str(tmp_path / "pool.xyz")
     write_xyz(pool, [rotated(train_frames[0])] + pressed(train_frames[1:2], (0.8,)))
     out = str(tmp_path / "g.npz")
-    assert mext.main(["grade", model, aset, pool, "--out", out, "--per-atom"]) == 0
+    # on the CPU: a GPU sums the descriptors in another order from call to call
+    assert mext.main(["grade", model, aset, pool, "--out", out, "--per-atom", "--device", "cpu"]) == 0
     got = np.load(out)
-    ref = mext.compute_gamma(model, aset, pool, per_atom=True, log=lambda s: None)
+    ref = mext.compute_gamma(model, aset, pool, per_atom=True, device="cpu", log=lambda s: None)
     for k in ("gamma", "gamma_res", "grade", "natoms", "gamma_atoms"):
         np.testing.assert_allclose(got[k], ref[k], rtol=1e-4, atol=1e-5)
     assert got["grade"][1] > got["grade"][0]
