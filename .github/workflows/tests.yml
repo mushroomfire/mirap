@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "0 3 * * 1"         # weekly: the slow tests and the oldest supported PyTorch
+    - cron: "0 3 * * 1"         # weekly: the whole suite, also with the oldest supported PyTorch
 
 concurrency:
   group: tests-${{ github.ref }}-${{ github.event_name }}
@@ -40,7 +40,7 @@ jobs:
 
   pytest:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # the coverage upload runs once the repository has a Codecov token (secret CODECOV_TOKEN)
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -54,15 +54,15 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
           python -c "import torch; print('torch', torch.__version__)"
-      # pushes and pull requests skip the tests marked slow; the weekly and manual runs take all,
-      # the multi-process (torchrun, gloo) training tests included
+      # pull requests skip the tests marked slow; pushes to main, the weekly and the manual runs
+      # take all, the multi-process (torchrun, gloo) training tests included
       - name: pytest
         run: |
-          if [ "${{ github.event_name }}" = schedule ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            SEL="not slow"
+          else
             SEL=""
             export MIRAP_TEST_DDP=1
-          else
-            SEL="not slow"
           fi
           pytest -q -ra --durations=15 --cov=mirap --cov-report=term:skip-covered --cov-report=xml -m "$SEL"
       # CPU runner: the GPU-only paths (CUDA, Triton kernels) count as not covered
@@ -72,7 +72,7 @@ jobs:
         with:
           files: coverage.xml
           token: ${{ env.CODECOV_TOKEN }}
-          flags: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'fast' }}
+          flags: ${{ github.event_name == 'pull_request' && 'fast' || 'all' }}
           fail_ci_if_error: false
 
   # the oldest supported PyTorch: weekly and on demand
