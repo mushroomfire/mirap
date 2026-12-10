@@ -86,7 +86,7 @@
 using namespace LAMMPS_NS;
 
 // the warp-partitioned readout: S sub-teams of 32 atoms per team, MB teams per SM of the
-// launch bound (the register cap: 64 for 8 warps); the host: one atom per team
+// launch bound (the register cap: 64 at 1024 threads an SM, 128 at 512); the host: one atom per team
 template <class DeviceType>
 template <class TAG, int NT, int MB>
 bool PairMIRAPKokkos<DeviceType>::launch_genw_lb(int league, int ts, size_t scr, bool last)
@@ -96,9 +96,14 @@ bool PairMIRAPKokkos<DeviceType>::launch_genw_lb(int league, int ts, size_t scr,
   const size_t smax = Kokkos::TeamPolicy<DeviceType>::scratch_size_max(0);
   const int tmax = scr > smax ? 0 : pol.team_size_max(*this, Kokkos::ParallelForTag());
   if (scr > smax || tmax < ts) {   // (the team's scratch does not fit this GPU)
-    if (last && genw_said < 2 && comm->me == 0)   // (the smallest team; the readout falls back)
-      utils::logmesg(lmp, "mirap/kk: partitioned readout with {} threads does not fit: scratch {} B (max {} B), "
-                          "team size max {}\n", ts, scr, smax, tmax);
+    if (last && genw_said < 2 && comm->me == 0) {   // (the last try; the readout falls back)
+      if (scr > smax)
+        utils::logmesg(lmp, "mirap/kk: partitioned readout: teams of {} threads need {} B of shared memory, at "
+                            "most {} B a team on this GPU: a thread per atom\n", ts, scr, smax);
+      else
+        utils::logmesg(lmp, "mirap/kk: partitioned readout: teams of {} threads with {} B of shared memory do not "
+                            "fit this GPU (at most {} threads): a thread per atom\n", ts, scr, tmax);
+    }
     if (last) genw_said++;
     return false;
   }
@@ -120,14 +125,16 @@ bool PairMIRAPKokkos<DeviceType>::launch_genw(int inum, int S)
     (void) inum; (void) S;     // (NVIDIA only: gen_w is 0 on AMD GPUs)
     return false;
   } else {
-  // try four sub-teams (one 1024-thread team per SM for 8 warps), then two, then one:
-  // the largest whose scratch fits the GPU
+  // four sub-teams (one 1024-thread team an SM for 8 warps), then two (two 512-thread teams an
+  // SM): the largest whose scratch fits the GPU; then two at one team an SM, at 128 registers
+  // (wide readouts on GPUs of 96 KB of shared memory an SM); else a thread per atom
   auto scr_of = [&](int s) { return sizeof(MIRAP_FLOAT) * 32 * s * (Z + 2 * P); };
   auto league = [&](int s) { return (inum + 32 * s - 1) / (32 * s); };
   if constexpr (128 * P <= 1024)
     if (S >= 4 && launch_genw_lb<TAG, 128 * P, 8 / P>(league(4), 128 * P, scr_of(4))) return true;
-  if (S >= 2 && launch_genw_lb<TAG, 64 * P, 16 / P>(league(2), 64 * P, scr_of(2))) return true;
-  return launch_genw_lb<TAG, 32 * P, 32 / P>(league(1), 32 * P, scr_of(1), true);
+  if (S < 2) return false;
+  if (launch_genw_lb<TAG, 64 * P, 16 / P>(league(2), 64 * P, scr_of(2))) return true;
+  return launch_genw_lb<TAG, 64 * P, 8 / P>(league(2), 64 * P, scr_of(2), true);
   }
 }
 

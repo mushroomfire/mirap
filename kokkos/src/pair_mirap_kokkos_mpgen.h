@@ -200,9 +200,14 @@ bool PairMIRAPKokkos<DeviceType>::launch_mp_genw_lb(int league, int ts, size_t s
   const size_t smax = Kokkos::TeamPolicy<DeviceType>::scratch_size_max(0);
   const int tmax = scr > smax ? 0 : pol.team_size_max(*this, Kokkos::ParallelForTag());
   if (scr > smax || tmax < ts) {
-    if (last && genw_said < 4 && comm->me == 0)
-      utils::logmesg(lmp, "mirap/kk: message readout: partitioned teams of {} threads do not fit: scratch {} B "
-                          "(max {} B), team size max {}\n", ts, scr, smax, tmax);
+    if (last && genw_said < 4 && comm->me == 0) {
+      if (scr > smax)
+        utils::logmesg(lmp, "mirap/kk: message readout: partitioned teams of {} threads need {} B of shared "
+                            "memory, at most {} B a team on this GPU: a thread per atom\n", ts, scr, smax);
+      else
+        utils::logmesg(lmp, "mirap/kk: message readout: partitioned teams of {} threads with {} B of shared "
+                            "memory do not fit this GPU (at most {} threads): a thread per atom\n", ts, scr, tmax);
+    }
     if (last) genw_said++;
     return false;
   }
@@ -231,8 +236,9 @@ bool PairMIRAPKokkos<DeviceType>::launch_mp_genw(int inum, int S, int Z)
   if constexpr (128 * P <= 1024)
     if (S >= 4 && launch_mp_genw_lb<TAG, 128 * P, 8 / P>(league(4), 128 * P, scr_of(4))) return true;
   // (GPUs whose shared memory holds fewer teams than the launch bound asks for fall through)
-  if (S >= 2 && launch_mp_genw_lb<TAG, 64 * P, 16 / P>(league(2), 64 * P, scr_of(2))) return true;
-  return launch_mp_genw_lb<TAG, 32 * P, 32 / P>(league(1), 32 * P, scr_of(1), true);
+  if (S < 2) return false;
+  if (launch_mp_genw_lb<TAG, 64 * P, 16 / P>(league(2), 64 * P, scr_of(2))) return true;
+  return launch_mp_genw_lb<TAG, 64 * P, 8 / P>(league(2), 64 * P, scr_of(2), true);
   }
 }
 
