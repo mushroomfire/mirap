@@ -1,0 +1,33 @@
+# Equimolar CrCoNi (random fcc solid solution), NPT at 300 K and 0 bar, with an OMat24 model.
+#   mirap export mirap-m-omat.pt mirap_m.txt
+#   lmp -k on g 1 -sf kk -pk kokkos newton on neigh half -in in.crconi -var model mirap_m.txt
+# (the pair style merges the composition experts for the simulated equimolar CrCoNi)
+# variables: -var model FILE (default mirap_m.txt), -var n CELLS (default 10: 4000 atoms)
+
+variable model index mirap_m.txt
+variable n index 10
+
+units metal
+atom_style atomic
+boundary p p p
+
+lattice fcc 3.522                     # about the PBE lattice constant of random CrCoNi (NPT relaxes it)
+region box block 0 ${n} 0 ${n} 0 ${n}
+create_box 3 box
+create_atoms 1 box
+set type 1 type/ratio 2 0.6667 1234
+set type 2 type/ratio 3 0.5 5678
+mass 1 51.996
+mass 2 58.933
+mass 3 58.693
+
+pair_style mirap/kk
+pair_coeff * * ${model} Cr Co Ni
+
+neighbor 1.0 bin
+timestep 0.001
+velocity all create 600 4928459 mom yes rot yes dist gaussian
+fix 1 all npt temp 300 300 0.1 iso 0 0 1.0
+thermo_style custom step temp pe press vol cella
+thermo 100
+run 2000

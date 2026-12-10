@@ -1,0 +1,28 @@
+# MIRAP M: the OAM fine-tune (MPtrj x8 + sAlex + 5 % OMat24 without energies), one epoch,
+# from the OMat24 model of the tier. Every key: examples/input-reference.toml
+
+[train]
+init_from = "mirap-m-omat.pt"      # the OMat24 model of the tier
+valid_arrays = "arrays/mptrj/val"  # validation frames
+epochs = 1
+batch_atoms = 30000                # atoms per step
+warmup_epochs = 0.1                # linear warmup, then cosine decay
+lr = 0.0003                        # peak learning rate
+lr_min = 1e-06                     # final learning rate
+lambda_e = 160.0                   # energy weight of the loss (the lever for Matbench Discovery)
+device = "cuda"
+compile = true                     # compiled force graph
+log_every = 1000                   # a progress line every this many steps
+out_dir = "run-m"
+
+[[train.train_sets]]
+path = "arrays/mptrj/train"
+weight = 8                         # frames per epoch = weight x frames of the set
+
+[[train.train_sets]]
+path = "arrays/salex_train"
+
+[[train.train_sets]]
+path = "../omat24/arrays/train"
+weight = 0.05                      # frames per epoch = weight x frames of the set
+energy = false                     # OMat24 energies (other pseudopotentials) left out

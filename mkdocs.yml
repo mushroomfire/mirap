@@ -1,0 +1,103 @@
+site_name: mirap
+site_url: https://mushroomfire.github.io/mirap/
+site_description: MIRAP machine-learning interatomic potentials co-designed with their molecular dynamics engine — training, molecular dynamics, pretrained models.
+site_author: Yongchao Wu
+repo_url: https://github.com/mushroomfire/mirap
+repo_name: mushroomfire/mirap
+copyright: Copyright &copy; 2025–2026 Yongchao Wu · MPL-2.0
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: IBM Plex Sans
+    code: IBM Plex Mono
+  palette:   # the system's scheme on the first visit; the toggle switches in one click
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+markdown_extensions:
+  - admonition
+  - pymdownx.arithmatex:
+      generic: true
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Theory: theory.md
+  - Tutorials:
+      - Train and run a model: tutorials/first-model.md
+      - Fine-tune a pretrained model: tutorials/fine-tuning.md
+      - Select structures for DFT: tutorials/active-learning.md
+  - User guide:
+      - Training data: guide/training-data.md
+      - Input parameters: guide/input-parameters.md
+      - Training: guide/training.md
+      - Training outputs: guide/outputs.md
+      - Python: guide/prediction.md
+  - Molecular dynamics:
+      - Overview: md/index.md
+      - LAMMPS with mirap/kk: md/lammps.md
+      - MIRAP-X in LAMMPS: md/mirap-x.md
+      - Checking an MD engine: md/check.md
+  - Pretrained models:
+      - Universal models: models/index.md
+      - Training the OMat24 models: models/omat24.md
+  - Reference:
+      - Export: reference/export.md
+      - Model file format: reference/model-file.md
+      - The mirap/kk kernel: reference/kernel.md
+      - Kernel switches: reference/kernel-switches.md
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

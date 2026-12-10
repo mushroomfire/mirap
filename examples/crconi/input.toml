@@ -1,0 +1,21 @@
+# Tier-M architecture on the CrCoNi dataset of download.sh (the recipe for small and medium datasets).
+#   mirap train input.toml
+# The keys not given keep their defaults (examples/input-reference.toml), e.g. 100 epochs.
+
+[model]
+preset = "M"                  # the architecture of tier M
+type_names = ["Cr", "Co", "Ni"]
+cutoff_radial = 6.0
+cutoff_angular = 5.0
+mole_experts = false          # a few elements: no composition experts
+
+[train]
+train_xyz = "train.xyz"
+test_xyz = "validation.xyz"   # the published validation set, as the test set
+valid_ratio = 0.1             # 10 % of train.xyz for validation during training
+batch_size = 64               # frames per step
+lr = 1e-3                     # the learning rate falls from lr to lr_min (cosine)
+lr_min = 1e-6
+stage2_start = 0.67           # the last third of the steps weighs the energy 10 times more
+compile = true                # torch.compile on GPUs (needs a C compiler)
+out_dir = "run"

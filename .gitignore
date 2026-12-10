@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+# build outputs (the documentation: mkdocs build)
+/build*/
+/kokkos/build*/
+/site/
+# checkpoints and model files
+*.pt
+# outputs of the examples
+/examples/*/run*/
+/examples/*/arrays/
+/examples/*/raw/
+/examples/*/gen/
+/examples/*/pred/
+/examples/*/*.xyz
+/examples/*/*.txt
+/examples/*/log.lammps

@@ -1,0 +1,30 @@
+# MIRAP XL on OMat24 (12 epochs, one GPU).
+# mirap train input-xl.toml
+# Every key: ../input-reference.toml. The run writes run-*/input_full.toml, every key at
+# the value it used (the preset and the defaults filled in).
+
+[model]
+preset = "XL"                 # the architecture of the released tier (mirap/presets.py)
+neurons = [512]               # one hidden layer of 512 (the preset has 3 x 384)
+# the 89 elements of OMat24 (the order is the type index)
+type_names = [
+  "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl",
+  "Ar", "K", "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As",
+  "Se", "Br", "Kr", "Rb", "Sr", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd", "In",
+  "Sn", "Sb", "Te", "I", "Xe", "Cs", "Ba", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb",
+  "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl",
+  "Pb", "Bi", "Ac", "Th", "Pa", "U", "Np", "Pu",
+]
+cutoff_radial = 6.0              # Å
+cutoff_angular = 6.0             # Å
+
+[train]
+train_arrays = "arrays/train"      # array datasets made by convert.py
+valid_arrays = "arrays/val"
+valid_max_frames = 50000           # validate on a fixed sample of this many frames
+epochs = 12
+warmup_epochs = 0.05               # then cosine decay of lr 4e-3 to 2e-6 (the defaults)
+compile = true                     # compiled force graph (needs a C compiler)
+log_every = 2000                   # a progress line every this many steps
+resume = true                      # continue from mirap_checkpoint.pt if it exists
+out_dir = "run-xl"

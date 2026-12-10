@@ -1,0 +1,84 @@
+# pair_style mirap/kk in a Kokkos OpenMP build of LAMMPS, checked against the
+# float64 reference evaluator of the model file on small test models.
+name: lammps
+
+on:
+  push:
+    branches: [main]
+    paths: ["kokkos/**", "mirap/export.py", "mirap/model.py", "mirap/mp.py", "mirap/readout.py",
+            "mirap/mole.py", "mirap/takeover.py", ".github/workflows/lammps.yml"]
+  pull_request:
+    paths: ["kokkos/**", "mirap/export.py", "mirap/model.py", "mirap/mp.py", "mirap/readout.py",
+            "mirap/mole.py", "mirap/takeover.py", ".github/workflows/lammps.yml"]
+  workflow_dispatch:
+    inputs:
+      lammps_ref:
+        description: LAMMPS tag or branch
+        default: stable_22Jul2025_update4
+
+concurrency:
+  group: lammps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LAMMPS_REF: ${{ inputs.lammps_ref || 'stable_22Jul2025_update4' }}
+  MIRAP_CUTLASS_DIR: none
+
+jobs:
+  openmp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install mirap (CPU PyTorch)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+      - name: Get LAMMPS
+        run: git clone -q --depth 1 -b "$LAMMPS_REF" https://github.com/lammps/lammps.git "$RUNNER_TEMP/lammps"
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: lammps-openmp-${{ env.LAMMPS_REF }}
+          max-size: 1G
+      - name: Build LAMMPS with mirap/kk
+        run: |
+          LAMMPS_DIR="$RUNNER_TEMP/lammps" BUILD_DIR="$RUNNER_TEMP/build" JOBS=4 \
+            EXTRA_CMAKE="-D CMAKE_CXX_COMPILER_LAUNCHER=ccache" bash kokkos/compile/openmp.sh
+          "$RUNNER_TEMP/build/lmp" -h | grep -q "mirap/kk"
+      - name: Test models
+        run: |
+          python kokkos/check/make_model.py "$RUNNER_TEMP/models" \
+            c1_h40 t_nolin t_percut t_couplings t_zbl_typewise t_zbl_pairs t_mole t_mp_l2 t_takeover \
+            t_mp_takeover_ang t_generic t_mp_l5 t_mp_two t_gaunt_a t_gaunt_b t_gaunt_c
+      - name: Check against the reference
+        env:
+          OMP_NUM_THREADS: 2
+          TOL: "2e-4"
+        run: |
+          set -e
+          D="$RUNNER_TEMP/models"
+          for m in c1_h40 t_nolin t_percut t_couplings t_zbl_typewise t_zbl_pairs t_mole t_mp_l2 t_takeover \
+                   t_generic t_mp_l5 t_mp_two t_gaunt_a t_gaunt_b t_gaunt_c; do
+            for nv in 0 1; do
+              echo "== $m NOVIRIAL=$nv"
+              NOVIRIAL=$nv python kokkos/check/check_lammps.py "$RUNNER_TEMP/build/lmp" "$D/$m.txt" "$D/$m.pt" 2 \
+                -k on t 2 -sf kk -pk kokkos newton on neigh half
+            done
+          done
+          echo "== c1_h40 chunked"
+          PAIR_ARGS="chunk 40" python kokkos/check/check_lammps.py "$RUNNER_TEMP/build/lmp" \
+            "$D/c1_h40.txt" "$D/c1_h40.pt" 2 -k on t 2 -sf kk -pk kokkos newton on neigh half
+          # per-atom energies (pe/atom) and virials (centroid/stress/atom, stress/atom); with a message
+          # layer on the radial and on the angular list (the part through its features h), also chunked
+          for m in c1_h40 t_percut t_couplings t_zbl_typewise t_zbl_pairs t_mole t_takeover t_mp_l2 \
+                   t_mp_takeover_ang t_generic t_mp_l5; do
+            echo "== $m PERATOM=1"
+            PERATOM=1 python kokkos/check/check_lammps.py "$RUNNER_TEMP/build/lmp" "$D/$m.txt" "$D/$m.pt" 2 \
+              -k on t 2 -sf kk -pk kokkos newton on neigh half
+          done
+          echo "== t_mp_l2 PERATOM=1 chunked"
+          PERATOM=1 PAIR_ARGS="chunk 7" python kokkos/check/check_lammps.py "$RUNNER_TEMP/build/lmp" \
+            "$D/t_mp_l2.txt" "$D/t_mp_l2.pt" 2 -k on t 2 -sf kk -pk kokkos newton on neigh half
