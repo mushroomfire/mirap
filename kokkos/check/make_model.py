@@ -42,6 +42,8 @@ PRESETS = {
                       "cutoff_angular_per_type": [3.8, 4.0, 3.9]},
     "t_shared_silu": {**C1, "neurons": [24, 16],
                       "type_embedding_dim": 4},
+    # hidden widths not multiples of 8: the general silu passes of the GEMM net on GPUs
+    "t_silu_odd": {**C1, "neurons": [20, 12]},
     # no linear term in the readout
     "t_nolin": {**C1, "readout_linear": False},
     "t_couplings": {**C1, "probe_ranks": [3, 2, 2, 1], "couplings": [[2, 1, 1], [2, 2, 2], [3, 2, 1]],
