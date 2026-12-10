@@ -200,13 +200,13 @@ settles near 141.5 Å (40 unit cells):
 ```text
    Step          Temp          PotEng         Press          Volume         Cella
          0   600           -1855557.5      12286.067      2796069.9      140.88
-       100   305.25645     -1846369.5      765.29201      2836289.3      141.55227
+       100   305.25645     -1846369.5      765.29168      2836289.3      141.55227
        ...
-      1900   299.23388     -1847073.6      6.9824451      2833428.4      141.50466
+      1900   299.23388     -1847073.6      6.9821008      2833428.4      141.50466
        ...
-Loop time of 77.1851 on 1 procs for 2000 steps with 256000 atoms
+Loop time of 69.1542 on 1 procs for 2000 steps with 256000 atoms
 
-Performance: 2.239 ns/day, 10.720 hours/ns, 25.912 timesteps/s, 6.633 Matom-step/s
+Performance: 2.499 ns/day, 9.605 hours/ns, 28.921 timesteps/s, 7.404 Matom-step/s
 ```
 
 ### Speed and system size
@@ -215,11 +215,11 @@ The same input on the same V100 at five cell sizes:
 
 | `-var n` | atoms | timesteps/s | Matom-step/s |
 |---|---|---|---|
-| 10 | 4,000 | 618 | 2.5 |
-| 20 | 32,000 | 178 | 5.7 |
-| 30 | 108,000 | 59.3 | 6.4 |
-| 40 | 256,000 | 25.9 | 6.6 |
-| 50 | 500,000 | 13.2 | 6.6 |
+| 10 | 4,000 | 636 | 2.5 |
+| 20 | 32,000 | 206 | 6.6 |
+| 30 | 108,000 | 68.3 | 7.4 |
+| 40 | 256,000 | 28.9 | 7.4 |
+| 50 | 500,000 | 14.8 | 7.4 |
 
 Every step has a fixed cost of about 1 ms, from the kernel launches, the
 neighbour list and the NPT update, whatever the number of atoms. In a small
