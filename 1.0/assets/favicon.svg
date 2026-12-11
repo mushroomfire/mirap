@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MIRAP">
+<title>MIRAP</title>
+<rect width="64" height="64" rx="14" fill="#18202c"/>
+<g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+<g fill="none" stroke="#f6f7f9" stroke-linecap="round">
+  <circle cx="32" cy="32" r="30" stroke-width="2.4"/>
+  <circle cx="32" cy="32" r="19.6" stroke-width="1.1"/>
+  <path d="M32 32L45.95 30.78M32 32L19.88 25.00M32 32L24.60 55.46" stroke-width="2.4"/>
+  <path d="M39.45 28.12A8.4 8.4 0 0 0 26.89 25.34" stroke="#f383a8" stroke-width="3.2"/>
+</g>
+<g fill="#f6f7f9">
+  <circle cx="45.95" cy="30.78" r="2.7"/>
+  <circle cx="19.88" cy="25.00" r="3.5"/>
+  <circle cx="24.60" cy="55.46" r="3.5"/>
+</g>
+<circle cx="32" cy="32" r="4.6" fill="#f383a8"/>
+</g>
+</svg>
