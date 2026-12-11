@@ -41,6 +41,12 @@ theme:
     - content.tabs.link
     - toc.follow
 
+extra:
+  version:   # the versions of the documentation (mike, .github/workflows/docs.yml)
+    provider: mike
+    default: latest
+    alias: true
+
 extra_css:
   - stylesheets/extra.css
 

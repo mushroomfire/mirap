@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- The page GitHub Pages shows for a path it does not have. A path without a version,
+     such as /mirap/md/lammps/, goes to the same page of the latest release, or of dev
+     when only dev has it (the README of main may link pages newer than the release),
+     and so does a path in a version that does not exist; a path in a version that
+     lacks the page says so. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>mirap</title>
+  <script>
+    (function () {
+      var base = "/mirap/";
+      var path = window.location.pathname;
+      if (path.indexOf(base) !== 0) return;
+      var rest = path.slice(base.length);
+      var first = rest.split("/")[0];
+      fetch(base + "versions.json")
+        .then(function (response) { return response.json(); })
+        .then(function (versions) {
+          var known = {};
+          versions.forEach(function (v) {
+            known[v.version] = true;
+            (v.aliases || []).forEach(function (a) { known[a] = true; });
+          });
+          var tail = window.location.search + window.location.hash;
+          if (known[first]) {
+            document.getElementById("missing").hidden = false;
+          } else if (/^[0-9]+\.[0-9]+$/.test(first)) {
+            // a version that is not there: the same page of latest
+            window.location.replace(base + "latest/" + rest.slice(first.length + 1) + tail);
+          } else {
+            // the page of latest, or of dev for a page newer than the release
+            fetch(base + "latest/" + rest, { method: "HEAD" })
+              .then(function (page) { return page.ok; }, function () { return true; })
+              .then(function (there) {
+                var version = there || !known.dev ? "latest/" : "dev/";
+                window.location.replace(base + version + rest + tail);
+              });
+          }
+        })
+        .catch(function () { window.location.replace(base); });
+    })();
+  </script>
+</head>
+<body>
+  <p id="missing" hidden>This page does not exist in this version.
+    <a href="/mirap/">The documentation of mirap</a>.</p>
+</body>
+</html>
