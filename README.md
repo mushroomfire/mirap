@@ -93,8 +93,10 @@ per-atom quantities, on one and several MPI ranks). Coverage of mirap 1.0:
 | Python package | CPUs (every push) | 87 % |
 | Python package | NVIDIA GPUs (two V100, multi-GPU training included) | 90 % |
 | `pair_style mirap/kk` | CPUs (Kokkos OpenMP build) | 73 % of lines, 91 % of branches |
+| `pair_style mirap/kk` | NVIDIA GPUs (V100 and H200) | 50 of the 51 kernels that run on NVIDIA GPUs |
 
-Most of the pair style's lines not covered on CPUs run only on GPUs.
+Most of the pair style's lines not covered on CPUs run only on GPUs. On GPUs a kernel
+counts as run when a test launches it, with any of its template parameters.
 
 ## Citation
 
