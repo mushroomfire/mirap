@@ -1,0 +1,3055 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="MIRAP machine-learning interatomic potentials co-designed with their molecular dynamics engine — training, molecular dynamics, pretrained models.">
+      
+      
+        <meta name="author" content="Yongchao Wu">
+      
+      
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/dev/guide/input-parameters/">
+      
+      
+        <link rel="prev" href="../training-data/">
+      
+      
+        <link rel="next" href="../training/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Input parameters - mirap</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#input-parameters" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="mirap" class="md-header__button md-logo" aria-label="mirap" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            mirap
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Input parameters
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mushroomfire/mirap" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mushroomfire/mirap
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../theory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Theory
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/first-model/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../training-data/" class="md-tabs__link">
+          
+  
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../md/" class="md-tabs__link">
+          
+  
+  
+  Molecular dynamics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../models/" class="md-tabs__link">
+          
+  
+  
+  Pretrained models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/export/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="mirap" class="md-nav__button md-logo" aria-label="mirap" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    mirap
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mushroomfire/mirap" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mushroomfire/mirap
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/first-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Train and run a model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/fine-tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fine-tune a pretrained model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/active-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Select structures for DFT
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../training-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Input parameters
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Input parameters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#model-settings-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model settings ([model])
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Model settings ([model])">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#elements-and-cutoffs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Elements and cutoffs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Presets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readout-the-invariant-descriptor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Readout (the invariant descriptor)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fitting-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fitting network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zbl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ZBL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#composition-experts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Composition experts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#message-passing-mp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Message passing (mp)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mirap-x-xnet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X (xnet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-settings-train" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training settings ([train])
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Training settings ([train])">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#training-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training sets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#batches-schedule-optimiser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches, schedule, optimiser
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loss-and-energy-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Loss and energy references
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device-precision-speed-run-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device, precision, speed, run control
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fine-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fine-tuning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inputs-of-the-released-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inputs of the released tiers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training outputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prediction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Molecular dynamics
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Molecular dynamics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/lammps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LAMMPS with mirap/kk
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/mirap-x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP-X in LAMMPS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking an MD engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pretrained models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Pretrained models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Universal models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/omat24/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training the OMat24 models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/model-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model file format
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kernel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The mirap/kk kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/kernel-switches/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kernel switches
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is fixed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#model-settings-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model settings ([model])
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Model settings ([model])">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#elements-and-cutoffs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Elements and cutoffs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Presets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#moments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#readout-the-invariant-descriptor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Readout (the invariant descriptor)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fitting-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fitting network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zbl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ZBL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#composition-experts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Composition experts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#message-passing-mp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Message passing (mp)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mirap-x-xnet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X (xnet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-settings-train" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training settings ([train])
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Training settings ([train])">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#training-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training sets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#batches-schedule-optimiser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches, schedule, optimiser
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loss-and-energy-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Loss and energy references
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#device-precision-speed-run-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Device, precision, speed, run control
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fine-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fine-tuning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inputs-of-the-released-tiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inputs of the released tiers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="input-parameters">Input parameters<a class="headerlink" href="#input-parameters" title="Permanent link">&para;</a></h1>
+<p><code>mirap train input.toml</code> reads one TOML file with two tables:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[model]</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1"># ...</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">[train]</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># ...</span>
+</code></pre></div>
+<p><code>examples/input-reference.toml</code> lists every key with its default and its
+description (generated by <code>examples/input_reference.py</code> from these tables and
+from the code), in groups: required, commonly set, set by the preset,
+advanced (best left at the default) and tests only (<code>dtype</code>,
+<code>compile_backend</code>); the example inputs are in <code>examples/omat24/</code> and
+<code>examples/finetune/</code>. A <code>.json</code> input is refused.</p>
+<ul>
+<li><code>[model]</code> defines the architecture. Its keys are the fields of
+  <code>mirap.model.MIRAPConfig</code>; message layers are the sub-table <code>[model.mp]</code>,
+  MIRAP-X layers <code>[model.xnet]</code>.</li>
+<li><code>[train]</code> defines the data, the optimisation and the device. Its keys are
+  the fields of <code>mirap.train.TrainConfig</code>; <code>train_sets</code> is an array of
+  tables, <code>[[train.train_sets]]</code>.</li>
+<li>TOML has no null and allows <code>#</code> comments: a key that is left out takes its
+  default.</li>
+<li>An unknown key in either section is an error.</li>
+<li>With <code>init_from</code> the <code>[model]</code> table may be left out.</li>
+<li>Every run writes <code>&lt;out_dir&gt;/input_full.toml</code> at its start: every key at the
+  value it used (the preset and the defaults filled in; unset keys as
+  <code># key = (unset)</code>), with the code version, commit and date in its header.</li>
+<li>A model error (an inconsistent readout, a ZBL radius beyond the angular
+  cutoff, an unknown key) stops the run before the data are read.</li>
+<li>Relative paths are relative to the directory the trainer is started from.</li>
+<li>Lengths are in Å, energies in eV, learning rates and weights are
+  dimensionless.</li>
+</ul>
+<p>An <code>unset</code> (<code>null</code>) default means the key is left out and is resolved as
+the text says. The symbols (<span class="arithmatex">\(W_l\)</span>, <span class="arithmatex">\(K_l\)</span>, ...) are those of the
+<a href="../../theory/">model equations</a>.</p>
+<h2 id="what-is-fixed">What is fixed<a class="headerlink" href="#what-is-fixed" title="Permanent link">&para;</a></h2>
+<p>These are not options:</p>
+<ul>
+<li>the fitting network uses SiLU;</li>
+<li>the coordination normalisation and the learned channel mix are always on
+  (local and message layers); the message radial functions are always the
+  shared form, and the scaling of the message features is calibrated on the
+  first 300,000 atoms;</li>
+<li>with composition experts, every hidden layer has them, and the gate has
+  an embedding of 16 and a hidden layer of 32;</li>
+<li>the envelope is the cosine envelope;</li>
+<li>the energy references: after each epoch they are shifted by least squares
+  on the residuals accumulated over the epoch (no extra pass); the final
+  model's are refit by L1 on every training frame (an energy-only pass; with
+  several GPUs each rank takes a share);</li>
+<li>the descriptor scaling is fixed before training on every training frame,
+  in a random order drawn with <code>seed</code> + 1 (the first batches, about 300,000
+  atoms, also set the scaling of the message layers, so they are a random
+  sample);</li>
+<li>the loss is the MAE form of the <a href="../../theory/#loss">model equations</a>;
+  the optimiser is hybrid Muon with gradient clipping at norm 10 and a
+  warmup-cosine schedule.</li>
+</ul>
+<h2 id="model-settings-model">Model settings (<code>[model]</code>)<a class="headerlink" href="#model-settings-model" title="Permanent link">&para;</a></h2>
+<h3 id="elements-and-cutoffs">Elements and cutoffs<a class="headerlink" href="#elements-and-cutoffs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type_names</code></td>
+<td>required</td>
+<td>Element symbols, e.g. <code>["Cr", "Co", "Ni"]</code>. The order defines the type index. Up to 89 elements (H to Bi, Ac to Pu).</td>
+</tr>
+<tr>
+<td><code>cutoff_radial</code></td>
+<td>required</td>
+<td>Radial cutoff <span class="arithmatex">\(r_\text{R}\)</span> (Å): the pair list of the scalar (<span class="arithmatex">\(l = 0\)</span>) moments. The largest radial cutoff, the neighbour-search radius.</td>
+</tr>
+<tr>
+<td><code>cutoff_angular</code></td>
+<td>required</td>
+<td>Angular cutoff <span class="arithmatex">\(r_\text{A}\)</span> (Å): the pair list of the <span class="arithmatex">\(l \ge 1\)</span> moments, also the list of the ZBL pairs. The largest angular cutoff.</td>
+</tr>
+<tr>
+<td><code>preset</code></td>
+<td>unset</td>
+<td><code>"S"</code>, <code>"M"</code>, <code>"L"</code>, <code>"XL"</code> or <code>"X"</code>: the architecture of a released tier (<a href="#presets">Presets</a>). Keys given in the input override the preset's, <code>mp</code> and <code>xnet</code> key by key.</td>
+</tr>
+<tr>
+<td><code>cutoff_radial_per_type</code></td>
+<td><code>null</code></td>
+<td>One radial cutoff per element (Å), in the order of <code>type_names</code>. A pair uses the mean of its two elements' values. Optional refinement; give both per-element lists or neither. Each value must be at most <code>cutoff_radial</code>.</td>
+</tr>
+<tr>
+<td><code>cutoff_angular_per_type</code></td>
+<td><code>null</code></td>
+<td>The same for the angular cutoff (each value at most <code>cutoff_angular</code>). A message layer's cutoff may not exceed the smallest per-element value, and every ZBL outer radius must lie within its pair's angular cutoff.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h3>
+<p><code>preset</code> stands for the architecture of a released tier
+(<code>mirap/presets.py</code>; <a href="../../models/">Model family</a>). The input still names <code>type_names</code>, <code>cutoff_radial</code> and
+<code>cutoff_angular</code>; any other key it gives overrides the preset's, and in <code>mp</code>
+and <code>xnet</code> key by key (<code>[model.xnet]</code> with <code>layers = 6</code> changes only the
+number of layers). Every preset has the composition experts (<code>mole_experts</code>
+8) and the typewise ZBL (<code>zbl</code> 2.5, <code>zbl_typewise_factor</code> 0.7); for small
+data sets add <code>mole_experts = false</code> (no composition experts). TOML has no
+null: <code>false</code> unsets a key of the preset, e.g. <code>zbl = false</code> turns the ZBL
+off (with its typewise factor). The run's <code>input_full.toml</code> holds the preset
+expanded into its keys, so that it gives the same model when read back.</p>
+<table>
+<thead>
+<tr>
+<th>preset</th>
+<th>cutoffs (radial / angular)</th>
+<th>local layer</th>
+<th>message layers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"S"</code></td>
+<td>6 / 5 Å</td>
+<td><code>widths</code> [16, 8, 6, 4], <code>probe_ranks</code> [2, 2, 1], <code>diag_degrees</code> [3], <code>neurons</code> [128, 128]</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>"M"</code></td>
+<td>6 / 5 Å</td>
+<td><code>widths</code> [24, 12, 10, 8, 6], <code>probe_ranks</code> [4, 4, 2, 2], <code>diag_degrees</code> [3, 4], <code>neurons</code> [256, 256]</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>"L"</code></td>
+<td>6 / 5 Å</td>
+<td><code>widths</code> [32, 16, 12, 8, 6], <code>probe_ranks</code> [8, 4, 4, 2], <code>diag_degrees</code> [3, 4], <code>neurons</code> [384, 384, 384]</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>"XL"</code></td>
+<td>6 / 6 Å</td>
+<td>as L with <code>widths</code> [64, 16, 12, 8, 6]</td>
+<td><code>[model.mp]</code>: <code>channels</code> 64, <code>l_max</code> 3, <code>widths</code> [64, 32, 16, 16], <code>probe_ranks</code> [8, 4, 2]</td>
+</tr>
+<tr>
+<td><code>"X"</code></td>
+<td>6 / 6 Å</td>
+<td><code>widths</code> [64, 16, 12, 8, 6], <code>probe_ranks</code> [4, 2, 2, 1], <code>diag_degrees</code> [3, 4], <code>neurons</code> [384, 384, 384]</td>
+<td><code>[model.xnet]</code>: <code>channels</code> 64, <code>l_max</code> 4, <code>layers</code> 4, <code>heads</code> 4, MIRAP-X pairs within 5 Å</td>
+</tr>
+</tbody>
+</table>
+<p>(The cutoffs are the tiers' values; the input sets them.) All presets have
+<code>gram_degrees</code> [1, 2] and <code>couplings</code> [[2, 1, 1]]; <code>diag_triples</code> are
+(2,2,2), (1,1,2), (1,2,3), (2,3,3), and S has no (1,3,4), the others have it.
+A minimal input:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[model]</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">preset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"M"</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">type_names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"Cr"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Co"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Ni"</span><span class="p">]</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">cutoff_radial</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">6.0</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">cutoff_angular</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">5.0</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">mole_experts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">      </span><span class="c1"># small data set: no composition experts</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="k">[train]</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">train_xyz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"train.xyz"</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">valid_ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span>
+</code></pre></div>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<p>The architecture keys have upper limits set by the LAMMPS pair style
+<code>mirap/kk</code> (<a href="../../reference/kernel/#one-build-for-every-model">The mirap/kk kernel</a>).
+Within the <strong>fast path</strong> the model runs at full speed; up to the <strong>hard
+limit</strong> it still runs, on the generic kernels, slower; beyond it the pair
+style refuses the model (the sizes derived from these keys, the moment,
+Z and coupling buffers, have hard limits too; the pair style names the one
+exceeded). Training checks both before it starts (<code>mirap.envelope</code>): the
+hard limits always, so that every trained model runs in MD, the fast path
+unless <code>md_envelope = false</code>. The export does not write a model past the
+hard limits.</p>
+<table>
+<thead>
+<tr>
+<th>what (key)</th>
+<th>fast path</th>
+<th>hard limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>highest degree <span class="arithmatex">\(l_\text{max}\)</span> (length of <code>widths</code> − 1)</td>
+<td>1 to 4</td>
+<td>6</td>
+</tr>
+<tr>
+<td>scalar channels (<code>widths[0]</code>)</td>
+<td>64</td>
+<td>64</td>
+</tr>
+<tr>
+<td>channels of a degree <span class="arithmatex">\(l \ge 1\)</span> (<code>widths[l]</code>)</td>
+<td>32</td>
+<td>64</td>
+</tr>
+<tr>
+<td>probes of a degree (<code>probe_ranks</code>)</td>
+<td>32</td>
+<td>–</td>
+</tr>
+<tr>
+<td>basis size (<code>n_basis</code>)</td>
+<td>12</td>
+<td>16</td>
+</tr>
+<tr>
+<td>feature blocks (Gram, diagonal, triples, couplings)</td>
+<td>32</td>
+<td>–</td>
+</tr>
+<tr>
+<td>descriptor <span class="arithmatex">\(D\)</span></td>
+<td>–</td>
+<td>1,024</td>
+</tr>
+<tr>
+<td>raw angular moments <span class="arithmatex">\(\sum_{l \ge 1} (2l+1) W_l\)</span></td>
+<td>–</td>
+<td>512</td>
+</tr>
+<tr>
+<td>Z buffer <span class="arithmatex">\(\sum_{l \ge 1} (2l+1) (W_l + K_l)\)</span>, without <span class="arithmatex">\(K_l\)</span> where <span class="arithmatex">\(K_l = W_l\)</span> (identity probes)</td>
+<td>–</td>
+<td>768</td>
+</tr>
+<tr>
+<td>coupled components <span class="arithmatex">\(\sum (2L+1) F\)</span> over the <code>couplings</code> <span class="arithmatex">\((l_1, l_2, L)\)</span>, <span class="arithmatex">\(F = K_{l_1} K_{l_2}\)</span> (<span class="arithmatex">\(K (K+1)/2\)</span> for <span class="arithmatex">\(l_1 = l_2\)</span>)</td>
+<td>–</td>
+<td>256</td>
+</tr>
+<tr>
+<td>hidden layers (<code>neurons</code>)</td>
+<td>1 to 4 layers, any width (wider than 256: GEMMs)</td>
+<td>4 layers</td>
+</tr>
+<tr>
+<td>a message layer (<code>mp</code>)</td>
+<td>as layer 1 for its readout</td>
+<td>128 radial channels, basis size 16, <span class="arithmatex">\(l_\text{max}\)</span> 6, 1,024 raw moments (<span class="arithmatex">\(W_0 + \sum_{l \ge 1} (2l+1) W_l\)</span>), Z buffer 1,024, 512 coupled components; at most 8 layers</td>
+</tr>
+<tr>
+<td>MIRAP-X (<code>xnet</code>)</td>
+<td>– (ML-IAP and the ASE calculators only)</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p>Larger values cost MD speed and memory: the descriptor and the readout grow
+with the widths and probe ranks.</p>
+<h3 id="moments">Moments<a class="headerlink" href="#moments" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>widths</code></td>
+<td><code>[24, 8, 6, 4, 2]</code></td>
+<td>Channels <span class="arithmatex">\(W_l\)</span> for <span class="arithmatex">\(l = 0, \dots, l_\text{max}\)</span>; <span class="arithmatex">\(l_\text{max}\)</span> is the length minus one (at least 1). <span class="arithmatex">\(W_l \le W_1\)</span> for <span class="arithmatex">\(l \ge 2\)</span>: the angular radial functions are shared by all degrees.</td>
+</tr>
+<tr>
+<td><code>n_basis</code></td>
+<td><code>9</code></td>
+<td>Number of Chebyshev basis functions <span class="arithmatex">\(K\)</span>.</td>
+</tr>
+<tr>
+<td><code>film_modes</code></td>
+<td><code>4</code></td>
+<td>Number of shared radial modes <span class="arithmatex">\(R\)</span> of the film radial functions.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="readout-the-invariant-descriptor">Readout (the invariant descriptor)<a class="headerlink" href="#readout-the-invariant-descriptor" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>probe_ranks</code></td>
+<td><code>null</code></td>
+<td><span class="arithmatex">\(K_l\)</span> for <span class="arithmatex">\(l = 1, \dots, l_\text{max}\)</span>: the number of learned probes of degree <span class="arithmatex">\(l\)</span> (one entry per degree). <code>null</code>: <span class="arithmatex">\(K_l = W_l\)</span> (no probe).</td>
+</tr>
+<tr>
+<td><code>gram_degrees</code></td>
+<td><code>null</code></td>
+<td>Degrees that emit the full channel Gram matrix. <code>null</code>: every degree <span class="arithmatex">\(l \ge 1\)</span> that is not in <code>diag_degrees</code>.</td>
+</tr>
+<tr>
+<td><code>diag_degrees</code></td>
+<td><code>[]</code></td>
+<td>Degrees that emit only the diagonal of the Gram matrix. A degree cannot be in both lists.</td>
+</tr>
+<tr>
+<td><code>triples</code></td>
+<td><code>null</code></td>
+<td>Degree triples <span class="arithmatex">\((l_1, l_2, l_3)\)</span> of the three-body (bispectrum) features on the probes. <code>null</code>: every sorted triple with <span class="arithmatex">\(1 \le l_1 \le l_2 \le l_3 \le l_\text{max}\)</span> that couples to a scalar (triangle rule, even sum).</td>
+</tr>
+<tr>
+<td><code>diag_triples</code></td>
+<td><code>[]</code></td>
+<td>Degree triples contracted channel by channel (the same-channel three-body features).</td>
+</tr>
+<tr>
+<td><code>couplings</code></td>
+<td><code>null</code></td>
+<td>Four-body paths <span class="arithmatex">\((l_1, l_2, L)\)</span>: the norm of an equivariant product. <code>null</code>: <code>[[2, 1, 1]]</code> when <span class="arithmatex">\(l_\text{max} \ge 2\)</span>, else none.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fitting-network">Fitting network<a class="headerlink" href="#fitting-network" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>neurons</code></td>
+<td><code>[64]</code></td>
+<td>Widths of the hidden layers of the fitting network (SiLU).</td>
+</tr>
+<tr>
+<td><code>type_embedding_dim</code></td>
+<td><code>32</code></td>
+<td>Size of the learned element embedding that is appended to the descriptor.</td>
+</tr>
+<tr>
+<td><code>readout_linear</code></td>
+<td><code>true</code></td>
+<td>Add a per-element linear term of the descriptor to the network's atomic energy.</td>
+</tr>
+</tbody>
+</table>
+<p>The network is one MLP for all elements, fed the standardised descriptor
+and the element embedding; its cost does not grow with the number of
+elements. The LAMMPS kernel's limits on widths and depth are in
+<a href="../../reference/kernel/#limits">The mirap/kk kernel § Limits</a>.</p>
+<p><strong>Broken bonds.</strong> An atom's energy is <span class="arithmatex">\(e_t + F(x_i)\)</span>, <span class="arithmatex">\(e_t\)</span> fitted by least
+squares to the training energies and <span class="arithmatex">\(F\)</span> the network. An isolated atom has
+<span class="arithmatex">\(e_t + F(x^0)\)</span>, which no training data constrain, and a bond pulled beyond
+the data ends wherever the network extrapolates: a model trained on
+configurations near equilibrium is not meant for bond breaking.</p>
+<h3 id="zbl">ZBL<a class="headerlink" href="#zbl" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>zbl</code></td>
+<td><code>null</code></td>
+<td>Outer radius (Å) of the ZBL switch. Alone: every element pair, <span class="arithmatex">\(r_\text{in} = \texttt{zbl}/2\)</span>, <span class="arithmatex">\(r_\text{out} = \texttt{zbl}\)</span>.</td>
+</tr>
+<tr>
+<td><code>zbl_typewise_factor</code></td>
+<td><code>null</code></td>
+<td>Factor <span class="arithmatex">\(f\)</span>: <span class="arithmatex">\(r_\text{out} = \min(f\,(R_a + R_b), \texttt{zbl})\)</span> from the covalent radii, <span class="arithmatex">\(r_\text{in} = 0\)</span>. Needs <code>zbl</code>.</td>
+</tr>
+<tr>
+<td><code>zbl_pairs</code></td>
+<td><code>null</code></td>
+<td><code>{"A-B": [r_inner, r_outer]}</code> (Å): the windows of the listed pairs; they override the two forms above. Without <code>zbl</code>, ZBL acts on the listed pairs only.</td>
+</tr>
+<tr>
+<td><code>zbl_takeover</code></td>
+<td><code>null</code></td>
+<td>The ZBL takeover: below <span class="arithmatex">\(r_\text{out}\)</span> of an element pair the distance the network sees stops shrinking, and only ZBL changes with <span class="arithmatex">\(r\)</span>. <code>"auto"</code>: the windows from the pair distances of the training data; <span class="arithmatex">\([x_\text{in}, x_\text{out}]\)</span> (units of <span class="arithmatex">\(R_a + R_b\)</span>): one window for every pair. Needs <code>zbl</code>; <code>false</code> turns it off.</td>
+</tr>
+<tr>
+<td><code>zbl_takeover_pairs</code></td>
+<td><code>null</code></td>
+<td><code>{"A-B": [r_in, r_out]}</code> (Å): the windows of the listed pairs, over the others (with <code>"auto"</code> too).</td>
+</tr>
+<tr>
+<td><code>zbl_takeover_cap</code></td>
+<td><code>null</code></td>
+<td><code>"auto"</code> only: the highest data edge <span class="arithmatex">\(x\)</span> taken; unset: 1.0 for up to 20 elements, 0.6 above.</td>
+</tr>
+</tbody>
+</table>
+<p>ZBL is the screened nuclear repulsion of Ziegler, Biersack and Littmark with the universal screening function and
+<span class="arithmatex">\(a = 0.46848\ \text{Å} / (Z_a^{0.23} + Z_b^{0.23})\)</span>
+(<a href="../../theory/#zbl-repulsion">equations</a>). Each element pair
+is switched off between <span class="arithmatex">\(r_\text{in}\)</span> and <span class="arithmatex">\(r_\text{out}\)</span>:</p>
+<ul>
+<li><code>zbl: 2.0</code> alone: <span class="arithmatex">\(r_\text{in}\)</span> = <code>zbl</code> / 2 and <span class="arithmatex">\(r_\text{out}\)</span> = <code>zbl</code> for
+  every pair;</li>
+<li>with <code>zbl_typewise_factor: f</code>: <span class="arithmatex">\(r_\text{out} = \min(f\,(R_a + R_b), \texttt{zbl})\)</span>
+  from covalent radii, and <span class="arithmatex">\(r_\text{in} = 0\)</span>;</li>
+<li><code>"zbl_pairs": {"H-H": [0.5, 1.0], "H-O": [0.6, 1.2]}</code>: the windows of the
+  listed pairs (the order inside a pair does not matter), over the other
+  forms; without <code>zbl</code> only the listed pairs have ZBL.</li>
+</ul>
+<p>ZBL acts on the angular pairs, so every <span class="arithmatex">\(r_\text{out}\)</span> must be within the
+pair's angular cutoff. It is exported with the model and runs in LAMMPS.</p>
+<p><strong>Takeover.</strong> Off by default: where a structure goes below the training
+data the network usually extrapolates better than ZBL alone. If a model goes
+wrong at short range, the first remedy is to add short-range data; the
+takeover is for data you cannot extend. With <code>zbl_takeover</code>, every radial
+function of the network (the radial and angular terms of the descriptor, its
+coordination normalisers, the message edges and the MIRAP-X edges) is
+evaluated at <span class="arithmatex">\(r_\text{eff}\)</span> instead of <span class="arithmatex">\(r\)</span>: <span class="arithmatex">\(r\)</span> from <span class="arithmatex">\(r_\text{out}\)</span> on, below
+it <span class="arithmatex">\(r_\text{out} - w\,q(t)\)</span> with <span class="arithmatex">\(q(t) = t - t^3 + t^4/2\)</span>,
+<span class="arithmatex">\(t = \min((r_\text{out} - r)/w, 1)\)</span>, <span class="arithmatex">\(w = (r_\text{out} - r_\text{in})/2\)</span>.
+<span class="arithmatex">\(r_\text{eff}\)</span> follows <span class="arithmatex">\(r\)</span> to second order at <span class="arithmatex">\(r_\text{out}\)</span> and stays at
+<span class="arithmatex">\(r_\text{out} - w/2\)</span> from <span class="arithmatex">\(r_\text{out} - w\)</span> down; the directions keep the
+true <span class="arithmatex">\(r\)</span>. A pair closer than the window has the network's energy at the
+window's end, and ZBL (with its own switch) alone changes with <span class="arithmatex">\(r\)</span> there.</p>
+<p>The windows belong where the training data end. With
+<code>zbl_takeover = "auto"</code> the trainer finds them before it builds the model: it
+histograms <span class="arithmatex">\(x = r / (R_a + R_b)\)</span> of every pair of the training frames within
+the radial cutoff, and an element pair whose data reach 10 pairs at <span class="arithmatex">\(x_d &lt; 1\)</span>
+gets <span class="arithmatex">\(x_\text{out} = \min(x_d, x_\text{cap})\)</span>,
+<span class="arithmatex">\(x_\text{in} = x_\text{out} - 0.1\)</span>. A pair whose data begin at <span class="arithmatex">\(x_d \ge 1\)</span>
+(contacts only, no bond) is frozen at its data edge, and a pair with fewer
+than 10 pairs at the radial cutoff is not seen by the network: ZBL alone
+acts. The cap is 1.0 for up to 20 elements and 0.6 above (a universal set,
+where most pairs are rare); <code>zbl_takeover_cap</code> sets it. The log reports the
+windows (<code>takeover windows from the training pair distances ...</code>), and
+<code>input_full.toml</code> and the checkpoint hold them, so a resumed or fine-tuned
+run keeps them.</p>
+<h3 id="composition-experts">Composition experts<a class="headerlink" href="#composition-experts" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mp</code></td>
+<td><code>null</code></td>
+<td>Message layers: the <code>[model.mp]</code> table (one layer) or shared keys plus <code>[[model.mp.layers]]</code> (one entry per layer). Left out: the local model. See <a href="#message-passing-mp">Message passing</a>.</td>
+</tr>
+<tr>
+<td><code>mole_experts</code></td>
+<td><code>0</code></td>
+<td>Composition experts: <code>false</code> or 0 (off), or <span class="arithmatex">\(K \ge 2\)</span> experts in every hidden layer of the fitting network.</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>mole_experts</code> <span class="arithmatex">\(K \ge 2\)</span> the fitting network is a mixture of <span class="arithmatex">\(K\)</span>
+linear experts, weighted by a gate of the structure's element fractions.
+A MoLE model is exported for one composition, with the experts merged
+(<a href="../../reference/export/#models-with-composition-experts">Export</a>). The released tiers
+use <code>mole_experts = 8</code>.</p>
+<h3 id="message-passing-mp">Message passing (<code>mp</code>)<a class="headerlink" href="#message-passing-mp" title="Permanent link">&para;</a></h3>
+<p><code>[model.mp]</code> adds message layers: each atom passes a feature vector
+<span class="arithmatex">\(\mathbf h\)</span> (<span class="arithmatex">\(k\)</span> = <code>channels</code> numbers) to its neighbours within the message
+cutoff, and the receiving atom reads the incoming features out as moments
+(<a href="../../theory/#message-layers">equations</a>). <code>[[model.mp.layers]]</code>
+tables give one layer per entry, each entry's keys over the shared
+ones; two empty <code>[[model.mp.layers]]</code> tables are two identical layers. The keys of a layer:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>channels</code></td>
+<td><code>32</code></td>
+<td><span class="arithmatex">\(k\)</span>: features <span class="arithmatex">\(\mathbf h\)</span> per atom (what MD communicates between ranks).</td>
+</tr>
+<tr>
+<td><code>l_max</code></td>
+<td><code>0</code></td>
+<td>0: scalar messages; <span class="arithmatex">\(\ge 1\)</span>: angular messages up to this degree.</td>
+</tr>
+<tr>
+<td><code>widths</code></td>
+<td><code>null</code></td>
+<td>Channels <span class="arithmatex">\(W_l\)</span> per degree <span class="arithmatex">\(0, \dots, l_\text{max}\)</span> of the message moments, each in <span class="arithmatex">\(1 \dots k\)</span>. <code>null</code>: <span class="arithmatex">\([k, k/2, k/4, \dots]\)</span> (integer division, at least 1).</td>
+</tr>
+<tr>
+<td><code>n_basis</code></td>
+<td><code>8</code></td>
+<td>Chebyshev basis size of the message radial functions (one radial set shared by all element pairs).</td>
+</tr>
+<tr>
+<td><code>cutoff</code></td>
+<td><code>null</code></td>
+<td>Message cutoff <span class="arithmatex">\(r_\text{M}\)</span> (Å). <code>null</code>: the smallest angular cutoff. The message pairs come from the angular or the radial pair list, whichever is the smaller one that covers <span class="arithmatex">\(r_\text{M}\)</span> (with per-element cutoffs, compared at their smallest values); an error if neither does.</td>
+</tr>
+<tr>
+<td><code>hidden</code></td>
+<td><code>64</code></td>
+<td>Hidden width of the feature network <span class="arithmatex">\(\mathbf h = \operatorname{SiLU}(\mathbf x W_1 + \mathbf b_t) W_2\)</span>; 0: linear.</td>
+</tr>
+<tr>
+<td><code>probe_ranks</code></td>
+<td><code>null</code></td>
+<td>Probes of the message readout, one entry per degree <span class="arithmatex">\(1..l_\text{max}\)</span>. <code>null</code>: <span class="arithmatex">\(\min(W_l, 4)\)</span> for <span class="arithmatex">\(l = 1\)</span> and <span class="arithmatex">\(\min(W_l, 2)\)</span> for <span class="arithmatex">\(l \ge 2\)</span>. Each <span class="arithmatex">\(K_l \le W_l\)</span>.</td>
+</tr>
+<tr>
+<td><code>gram_degrees</code></td>
+<td><code>null</code></td>
+<td>Degrees with a channel Gram. <code>null</code>: those of <span class="arithmatex">\([1, 2]\)</span> up to <code>l_max</code>.</td>
+</tr>
+<tr>
+<td><code>diag_degrees</code></td>
+<td><code>null</code></td>
+<td>Degrees with only the Gram diagonal. <code>null</code>: the degrees <span class="arithmatex">\(\ge 3\)</span> that are not in <code>gram_degrees</code>.</td>
+</tr>
+<tr>
+<td><code>triples</code></td>
+<td><code>null</code></td>
+<td>Three-body triples of the message readout. <code>null</code>: every even triple up to <code>l_max</code>.</td>
+</tr>
+<tr>
+<td><code>couplings</code></td>
+<td><code>null</code></td>
+<td>Four-body paths of the message readout. <code>null</code>: <code>[[2, 1, 1]]</code> when <code>l_max</code> <span class="arithmatex">\(\ge 2\)</span>.</td>
+</tr>
+<tr>
+<td><code>diag_triples</code></td>
+<td><code>[]</code></td>
+<td>Same-channel triples of the message readout.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mirap-x-xnet">MIRAP-X (<code>xnet</code>)<a class="headerlink" href="#mirap-x-xnet" title="Permanent link">&para;</a></h3>
+<p><code>[model.xnet]</code> adds the MIRAP-X message layers (SO(2) equivariant
+attention on top of the local layer).
+It replaces <code>[model.mp]</code>; the two are not combined. The keys:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>channels</code></td>
+<td><code>64</code></td>
+<td><span class="arithmatex">\(C\)</span>: features per degree.</td>
+</tr>
+<tr>
+<td><code>l_max</code></td>
+<td><code>2</code></td>
+<td><span class="arithmatex">\(L\)</span>: the highest degree of the features.</td>
+</tr>
+<tr>
+<td><code>m_max</code></td>
+<td><code>null</code></td>
+<td>Orders kept in the SO(2) maps. Unset: <code>l_max</code>.</td>
+</tr>
+<tr>
+<td><code>layers</code></td>
+<td><code>3</code></td>
+<td>Number of message-passing layers.</td>
+</tr>
+<tr>
+<td><code>n_basis</code></td>
+<td><code>8</code></td>
+<td>Chebyshev functions of the edge embedding.</td>
+</tr>
+<tr>
+<td><code>radial_hidden</code></td>
+<td><code>64</code></td>
+<td>Width of the edge embedding <span class="arithmatex">\(e_{ij}\)</span> (and of the attention net).</td>
+</tr>
+<tr>
+<td><code>type_dim</code></td>
+<td><code>32</code></td>
+<td>Dimension of the element embedding <span class="arithmatex">\(t\)</span> of the edges and of <span class="arithmatex">\(h^0\)</span>.</td>
+</tr>
+<tr>
+<td><code>heads</code></td>
+<td><code>4</code></td>
+<td>Attention heads; must divide <code>channels</code>.</td>
+</tr>
+<tr>
+<td><code>ffn_mult</code></td>
+<td><code>4</code></td>
+<td>The feed-forward net has hidden width <code>ffn_mult</code> times <code>channels</code>.</td>
+</tr>
+<tr>
+<td><code>products</code></td>
+<td><code>true</code></td>
+<td>Gaunt products <span class="arithmatex">\(h^{l_1} \otimes h^{l_2} \to l_3\)</span> in the update.</td>
+</tr>
+<tr>
+<td><code>cutoff</code></td>
+<td><code>null</code></td>
+<td>Cutoff of the MIRAP-X pairs (Å), at most the angular cutoff. Unset: the angular cutoff. Pairs beyond it are skipped, which saves time and memory.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="training-settings-train">Training settings (<code>[train]</code>)<a class="headerlink" href="#training-settings-train" title="Permanent link">&para;</a></h2>
+<h3 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>train_xyz</code></td>
+<td><code>null</code></td>
+<td>Training frames (extended XYZ). The file, and the <code>valid_ratio</code> split, are converted once into array datasets in <code>&lt;out_dir&gt;/arrays/{train,valid,test}</code>, reused while the files, the split and the elements are unchanged.</td>
+</tr>
+<tr>
+<td><code>valid_xyz</code></td>
+<td><code>null</code></td>
+<td>Validation frames (extended XYZ). Validation data are required: <code>valid_xyz</code> / <code>valid_arrays</code>, or <code>valid_ratio</code>, not both (<code>train_sets</code> need <code>valid_arrays</code>).</td>
+</tr>
+<tr>
+<td><code>valid_ratio</code></td>
+<td><code>0.0</code></td>
+<td>Fraction of the training frames held out for validation, in (0, 1), drawn with <code>seed</code>. <code>mirap split</code> writes the same split to files, to train other models on the same frames (<a href="../training/#splitting-for-other-models">Training</a>).</td>
+</tr>
+<tr>
+<td><code>valid_strategy</code></td>
+<td><code>"stratified"</code></td>
+<td>How <code>valid_ratio</code> splits XYZ files: <code>"stratified"</code> (per element combination and size class; cells of at most 4 atoms and groups of fewer than 20 frames stay in training) or <code>"random"</code>. Array datasets are split at random by <code>seed</code>.</td>
+</tr>
+<tr>
+<td><code>test_xyz</code></td>
+<td><code>null</code></td>
+<td>Frames evaluated once at the end, with the final model.</td>
+</tr>
+<tr>
+<td><code>predict</code></td>
+<td><code>false</code></td>
+<td>Write the final model's predictions of every training, validation and test frame to <code>&lt;out_dir&gt;/predict/{train,valid,test}.npz</code> (reference and predicted energy, forces and stress; <a href="../prediction/#predictions-and-parity-plots">Prediction</a>). The ranks of a multi-GPU run share the work.</td>
+</tr>
+<tr>
+<td><code>energy_key</code></td>
+<td><code>"energy"</code></td>
+<td>Name of the energy field of the XYZ comment line.</td>
+</tr>
+<tr>
+<td><code>train_arrays</code></td>
+<td><code>null</code></td>
+<td>Training array dataset (<a href="../training-data/#array-datasets">Training data</a>); used instead of the XYZ files.</td>
+</tr>
+<tr>
+<td><code>valid_arrays</code></td>
+<td><code>null</code></td>
+<td>Validation array dataset, or a list of datasets validated together.</td>
+</tr>
+<tr>
+<td><code>test_arrays</code></td>
+<td><code>null</code></td>
+<td>Test array dataset.</td>
+</tr>
+<tr>
+<td><code>train_sets</code></td>
+<td><code>null</code></td>
+<td>Several array datasets mixed at sampling weights, instead of <code>train_arrays</code> (see <a href="#training-sets">below</a>). Not together with <code>train_arrays</code> or <code>train_xyz</code>.</td>
+</tr>
+<tr>
+<td><code>valid_max_frames</code></td>
+<td><code>0</code></td>
+<td>Validate on this many random frames of the validation set (0: all). It is also the size of the sample on which the training error is measured (0: 50,000; a smaller training set is measured whole).</td>
+</tr>
+<tr>
+<td><code>train_max_frames</code></td>
+<td><code>0</code></td>
+<td>Train on this many random frames of an array dataset (0: all), e.g. for pilots.</td>
+</tr>
+<tr>
+<td><code>arrays_in_memory</code></td>
+<td><code>true</code></td>
+<td>Load the training arrays into RAM. <code>false</code> memory-maps them.</td>
+</tr>
+<tr>
+<td><code>arrays_shm</code></td>
+<td><code>"/dev/shm"</code></td>
+<td>Multi-GPU runs: directory (a tmpfs) of one node-shared RAM copy of the training arrays; <code>""</code> gives every rank its own copy.</td>
+</tr>
+<tr>
+<td><code>out_dir</code></td>
+<td><code>"."</code></td>
+<td>Output directory (<a href="../outputs/">Outputs</a>).</td>
+</tr>
+</tbody>
+</table>
+<h4 id="training-sets">Training sets<a class="headerlink" href="#training-sets" title="Permanent link">&para;</a></h4>
+<p><code>train_sets</code> is a list of array datasets, each a path or a table:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">[[train.train_sets]]</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"arrays/mptrj/train"</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">[[train.train_sets]]</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"arrays/salex_train"</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="k">[[train.train_sets]]</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"omat24/arrays/train"</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.05</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="n">energy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path</code></td>
+<td>required</td>
+<td>an array dataset</td>
+</tr>
+<tr>
+<td><code>weight</code></td>
+<td><code>1.0</code></td>
+<td>frames drawn per epoch = <code>weight</code> times the set's frames. A fraction draws a fresh random subset every epoch; 8 takes every frame 8 times.</td>
+</tr>
+<tr>
+<td><code>energy</code>, <code>forces</code>, <code>stress</code></td>
+<td><code>true</code></td>
+<td><code>false</code> masks that label of the set out of the loss, the metrics and the energy-reference fits, e.g. energies computed with other pseudopotentials.</td>
+</tr>
+</tbody>
+</table>
+<p>An epoch is the weighted draw of all sets, shuffled together; <code>epochs</code>,
+<code>warmup_epochs</code> and the schedule count these epochs. <code>train_max_frames</code>, the
+sample of the training error and the sample of the energy-reference refits
+are split over the sets in proportion to their share of an epoch.</p>
+<h3 id="batches-schedule-optimiser">Batches, schedule, optimiser<a class="headerlink" href="#batches-schedule-optimiser" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>epochs</code></td>
+<td><code>100</code></td>
+<td>Number of epochs.</td>
+</tr>
+<tr>
+<td><code>batch_size</code></td>
+<td><code>8</code></td>
+<td>Frames per step.</td>
+</tr>
+<tr>
+<td><code>batch_atoms</code></td>
+<td><code>null</code></td>
+<td>Atoms per step instead of a frame count. <code>null</code>: 30,000 for array datasets, <code>batch_size</code> frames for XYZ files; 0: <code>batch_size</code> frames.</td>
+</tr>
+<tr>
+<td><code>ddp_batch</code></td>
+<td><code>"global"</code></td>
+<td>Multi-GPU runs: <code>"global"</code> splits every batch across the GPUs (a step is that of the one-GPU run); <code>"per_rank"</code> gives every GPU a full batch.</td>
+</tr>
+<tr>
+<td><code>accumulate</code></td>
+<td><code>"auto"</code></td>
+<td>Gradient accumulation: each GPU's batch of a step in this many micro-batches of nearly equal atoms, their gradients summed before the one optimiser step (the same step in less memory, one micro-batch after the other). <code>"auto"</code>: one to start, doubled when a step runs out of GPU memory (the step is redone with the same frames) or its peak passes 92 % of the GPU's memory; a number fixes it.</td>
+</tr>
+<tr>
+<td><code>lr</code></td>
+<td><code>0.004</code></td>
+<td>Peak learning rate of the cosine schedule.</td>
+</tr>
+<tr>
+<td><code>lr_min</code></td>
+<td><code>2e-06</code></td>
+<td>Final learning rate.</td>
+</tr>
+<tr>
+<td><code>warmup_epochs</code></td>
+<td><code>1</code></td>
+<td>Linear warmup from <span class="arithmatex">\(0.1\,\texttt{lr}\)</span> to <code>lr</code>; may be fractional.</td>
+</tr>
+<tr>
+<td><code>weight_decay</code></td>
+<td><code>0.001</code></td>
+<td>Decoupled weight decay of the Muon part (the weight matrices).</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td><code>0</code></td>
+<td>Seed of the weights, the data order and the order of the calibration frames.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="loss-and-energy-references">Loss and energy references<a class="headerlink" href="#loss-and-energy-references" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lambda_e</code></td>
+<td><code>20.0</code></td>
+<td>Weight of the energy-per-atom MAE.</td>
+</tr>
+<tr>
+<td><code>lambda_f</code></td>
+<td><code>20.0</code></td>
+<td>Weight of the mean per-atom force-error norm.</td>
+</tr>
+<tr>
+<td><code>lambda_v</code></td>
+<td><code>5.0</code></td>
+<td>Weight of the virial MAE per atom (six components).</td>
+</tr>
+<tr>
+<td><code>energy_loss</code></td>
+<td><code>"mae"</code></td>
+<td><code>"squared"</code>: the energy term is the squared energy error per atom over twice its running MAE, so a frame k times worse than the typical one is weighed k times as much (rare configurations with large errors, e.g. a defect path among many bulk frames); the <code>lambda_e</code> of an MAE run applies unchanged.</td>
+</tr>
+<tr>
+<td><code>force_loss</code></td>
+<td><code>"mae"</code></td>
+<td><code>"squared"</code>: the force term is the squared per-atom force-error norm over twice its running mean, so an atom k times worse than the typical one is weighed k times as much (e.g. the one defect atom of a large cell, whose error the mean over the atoms hides); <code>lambda_f</code> applies unchanged.</td>
+</tr>
+<tr>
+<td><code>stage2_start</code></td>
+<td><code>0.0</code></td>
+<td>Second stage from this fraction of the training steps on: <code>lambda_e</code> × <code>stage2_energy_factor</code>, the cosine schedule continuing; <code>0</code> = one stage.</td>
+</tr>
+<tr>
+<td><code>stage2_energy_factor</code></td>
+<td><code>10.0</code></td>
+<td>The factor of <code>lambda_e</code> in the second stage.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="device-precision-speed-run-control">Device, precision, speed, run control<a class="headerlink" href="#device-precision-speed-run-control" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>device</code></td>
+<td><code>"auto"</code></td>
+<td><code>"cuda"</code>, <code>"cpu"</code>, <code>"mps"</code>, ...; <code>"auto"</code>: CUDA when available, else CPU.</td>
+</tr>
+<tr>
+<td><code>dtype</code></td>
+<td><code>"float32"</code></td>
+<td><code>"float32"</code> or <code>"float64"</code> (float64 for tests only).</td>
+</tr>
+<tr>
+<td><code>tf32</code></td>
+<td><code>true</code></td>
+<td>Float32 matrix products on TF32 tensor cores (CUDA, Ampere and newer) in the training steps; no effect elsewhere. Every evaluation runs in full FP32 whatever this key: the validation and test errors, the energy-reference refit and the predictions, as <code>mirap.predict</code> and the MD engines.</td>
+</tr>
+<tr>
+<td><code>compile</code></td>
+<td><code>false</code></td>
+<td>Trace the energy-to-force graph once and compile it. Faster on GPUs; needs a C compiler.</td>
+</tr>
+<tr>
+<td><code>compile_backend</code></td>
+<td><code>"inductor"</code></td>
+<td><code>"inductor"</code> (<code>torch.compile</code>; CUDA only) or <code>"fx"</code> (the traced graph without compilation: tests, CPU).</td>
+</tr>
+<tr>
+<td><code>fused</code></td>
+<td><code>true</code></td>
+<td>MIRAP-X on CUDA: the messages through the fused edge operations (Triton kernels, <code>mirap/xfused.py</code>): the same gradients with less GPU memory. <code>false</code>: the plain path.</td>
+</tr>
+<tr>
+<td><code>eval_every</code></td>
+<td><code>1</code></td>
+<td>Evaluate every this many epochs (the last epoch always).</td>
+</tr>
+<tr>
+<td><code>log_every</code></td>
+<td><code>0</code></td>
+<td>A progress line of the training steps every this many steps (epoch, step, loss, atoms per second, memory, elapsed time, time left). Refreshed in place on a terminal, otherwise a log line appended every N steps. 0: the epoch rows only. For large datasets whose epochs take long.</td>
+</tr>
+<tr>
+<td><code>checkpoint_every</code></td>
+<td><code>1</code></td>
+<td>Write <code>&lt;out_dir&gt;/mirap_checkpoint.pt</code>, the whole training state (weights, optimiser, step, data order, random generators, latest errors), every this many epochs, after the last epoch and when <code>max_hours</code> stops the run; kept after the run. 0: never.</td>
+</tr>
+<tr>
+<td><code>max_hours</code></td>
+<td><code>0.0</code></td>
+<td>Stop, then evaluate and write <code>mirap_final.pt</code>, when the next epoch would exceed this wall time (0: no limit).</td>
+</tr>
+<tr>
+<td><code>resume</code></td>
+<td><code>false</code></td>
+<td>Continue from <code>mirap_checkpoint.pt</code> in <code>out_dir</code> when it exists.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fine-tuning">Fine-tuning<a class="headerlink" href="#fine-tuning" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init_from</code></td>
+<td><code>null</code></td>
+<td>Start from this checkpoint: its architecture, weights, descriptor scaling and element references. The <code>[model]</code> table may then be omitted; if given, it must equal the checkpoint's. The optimiser and the schedule start afresh.</td>
+</tr>
+<tr>
+<td><code>init_scaling</code></td>
+<td><code>"keep"</code></td>
+<td><code>"keep"</code>: the checkpoint's descriptor scaling. <code>"recalibrate"</code>: a new scaling from the new data, folded into the first fitting layer (the function is unchanged). Not for models with message layers.</td>
+</tr>
+<tr>
+<td><code>init_energy_ref</code></td>
+<td><code>"refit"</code></td>
+<td><code>"refit"</code>: refit the element references of the loaded model on the new training data before the first step (L1). <code>"keep"</code>: the checkpoint's.</td>
+</tr>
+<tr>
+<td><code>md_envelope</code></td>
+<td><code>true</code></td>
+<td>Stop before training when <code>pair_style mirap/kk</code> would not run the architecture on its fast path (<code>mirap.envelope</code>: degrees up to 4, at most 12 radial basis functions and 32 channels and probe ranks per degree ≥ 1, at most 32 feature blocks, the backward's work lists within the kernel's tables). <code>false</code> trains such an architecture anyway; in LAMMPS it then runs on the generic kernels, slower. The hard limits (<a href="#limits">Limits</a>) are checked whatever this says.</td>
+</tr>
+<tr>
+<td><code>freeze</code></td>
+<td><code>[]</code></td>
+<td>Parameters not to train: name prefixes, or the groups <code>"descriptor"</code>, <code>"fitting"</code> (fitting network and element embedding) and <code>"embedding"</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="inputs-of-the-released-tiers">Inputs of the released tiers<a class="headerlink" href="#inputs-of-the-released-tiers" title="Permanent link">&para;</a></h2>
+<p>The tiers S, M, L, XL and X (<a href="../../models/">Model family</a>)
+are trained from <code>examples/omat24/input-{s,m,l,xl,x}.toml</code> (a
+<a href="#presets">preset</a> plus the 89 elements <code>H</code> to <code>Bi</code> and <code>Ac</code> to <code>Pu</code> as
+<code>type_names</code>) and fine-tuned from <code>examples/finetune/input-*.toml</code>; the
+training keys are in <a href="../training/#very-large-datasets-for-example-omat24">Training</a> and
+<a href="../../tutorials/fine-tuning/">Fine-tune a pretrained model</a>.</p>
+<h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MIRAP_PREPROC_WORKERS</code></td>
+<td>processes of the XYZ neighbour preprocessing (default: the CPU count per local process)</td>
+</tr>
+<tr>
+<td><code>MIRAP_MP_START_METHOD</code></td>
+<td>start method of those processes (default <code>fork</code>; <code>spawn</code> if forking after CUDA causes trouble)</td>
+</tr>
+<tr>
+<td><code>MIRAP_DIST_TIMEOUT_MIN</code></td>
+<td>timeout of the collectives of a multi-GPU run, in minutes (default 60)</td>
+</tr>
+<tr>
+<td><code>MIRAP_HIP_FAST_ATOMICS</code></td>
+<td>AMD GPUs: fast atomics (default on)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../training-data/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Training data">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Training data
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../training/" class="md-footer__link md-footer__link--next" aria-label="Next: Training">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Training
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025–2026 Yongchao Wu · MPL-2.0
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
