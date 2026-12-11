@@ -41,6 +41,14 @@ from mirap.calculator import MIRAPCalculator
 atoms.calc = MIRAPCalculator("mirap-m-omat.pt", device="cuda")
 ```
 
+[MDAPY](../md/mdapy.md) reads the compressed model file of the release as it is, on
+CPUs and GPUs:
+
+```python
+from mdapy.calculators import MIRAP
+potential = MIRAP("mirap-m-omat.txt.xz", device="cuda")
+```
+
 To adapt a model to your own data, see [Fine-tune a pretrained model](../tutorials/fine-tuning.md).
 
 ## Which one to use

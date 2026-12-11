@@ -91,6 +91,7 @@ nav:
   - Molecular dynamics:
       - Overview: md/index.md
       - LAMMPS with mirap/kk: md/lammps.md
+      - MIRAP in MDAPY: md/mdapy.md
       - MIRAP-X in LAMMPS: md/mirap-x.md
       - Checking an MD engine: md/check.md
   - Pretrained models:

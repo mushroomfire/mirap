@@ -1,0 +1,145 @@
+# MIRAP in MDAPY
+
+[MDAPY](https://github.com/mushroomfire/mdapy) runs MIRAP models in Python, on CPUs
+and on NVIDIA GPUs, with neither LAMMPS nor PyTorch. Its calculator
+`mdapy.calculators.MIRAP` reads the model file of `mirap/kk` (`mirap.txt`, plain or
+compressed) and feeds MDAPY's molecular dynamics, minimisation and property
+workflows: equations of state, elastic constants, phonons, defect energies,
+thermal conductivity and more.
+
+It runs the tiers S, M, L and XL and the models you train with these or other
+local and message-passing architectures; X runs in
+[LAMMPS](mirap-x.md) or with [ASE](../guide/prediction.md#molecular-dynamics-with-ase).
+
+## Install
+
+```bash
+pip install mdapy             # CPUs
+pip install "mdapy[cuda12]"   # NVIDIA GPUs (CUDA 12)
+```
+
+MIRAP needs MDAPY 2.3 or newer. MDAPY does not need mirap: it reads the model
+file only.
+
+## The model
+
+A pretrained model comes from the releases of
+[MIRAP_models](https://github.com/mushroomfire/MIRAP_models) as a compressed model
+file, which MDAPY reads as it is:
+
+```bash
+wget https://github.com/mushroomfire/MIRAP_models/releases/download/v1.0/mirap-m-omat.txt.xz
+```
+
+A model you train is `run/mirap.txt` (training writes it at the end), or
+`mirap export model.pt mirap.txt` for any checkpoint.
+
+```python
+from mdapy.calculators import MIRAP
+
+potential = MIRAP("mirap-m-omat.txt.xz", device="cuda")   # device="cpu": on the CPU
+```
+
+| parameter | default | meaning |
+|---|---|---|
+| `path` | | the model file, plain or compressed (`.xz`, `.gz`, `.bz2`) |
+| `device` | `"cpu"` | `"cpu"`, or `"cuda"` for an NVIDIA GPU |
+| `precision` | `"mixed"` on GPUs | `"mixed"` or `"double"` on GPUs; the CPU computes in double precision |
+
+As in `pair_style mirap/kk`, each system takes the part of the model for its own
+elements, and the
+[composition experts](lammps.md#composition-experts) are merged for its
+composition. The calculator builds that model for the first system it is given
+and again only when the elements or the composition change.
+
+## Energies, forces and stress
+
+```python
+from mdapy.build import build_crystal
+
+aluminium = build_crystal("fcc", 4.04, elements="Al", repeat=(4, 4, 4))
+result = potential.compute(aluminium, ("energy", "forces", "virial"))
+result.energy   # eV
+result.forces   # (N, 3) eV/Å
+result.stress   # (3, 3) GPa
+```
+
+`"atomic_energies"` and `"atomic_virials"` give the per-atom quantities; the
+per-atom virials are the centroid form for models with at most one message layer.
+
+## Relaxation and elastic constants
+
+```python
+from mdapy.properties.elastic import elastic_constants
+from mdapy.simulation import minimize
+
+cell = build_crystal("fcc", 4.04, elements="Al")
+relaxed = minimize(cell, potential, cell="full", max_stress=1e-4).system
+elastic = elastic_constants(relaxed, potential)
+elastic.constants        # (6, 6) GPa
+elastic.bulk_modulus()   # GPa
+```
+
+## Phonons
+
+```python
+from mdapy.properties.phonons import phonons, primitive_cell
+
+result = phonons(primitive_cell(relaxed), potential)
+bands = result.band_structure("fcc")   # Γ–X–U|K–Γ–L–W–X
+dos = result.dos(20)                   # states per THz per atom
+```
+
+## Molecular dynamics
+
+An NPT run of an equimolar CrCoNi solid solution, 32,000 atoms, on the GPU:
+
+```python
+from mdapy.build import build_crystal, random_alloy
+from mdapy.simulation import MolecularDynamics
+
+sites = build_crystal("fcc", 3.54, repeat=(20, 20, 20))
+alloy = random_alloy(sites, {"Cr": 1, "Co": 1, "Ni": 1}, seed=1)
+
+with MolecularDynamics(alloy, potential, timestep=0.001) as md:
+    md.velocities(600, seed=1)
+    md.run(20000, ensemble="npt", temperature=300, pressure=0.0, thermo=1000)
+    md.thermo   # step, time, temperature, energies, volume, ...
+```
+
+On the GPU the whole run stays on the device, for systems of millions of atoms.
+Started by `mpirun` or `srun`, the same script splits the box among the processes,
+on the CPU or with a GPU each, and gives the run of one process:
+
+```bash
+pip install mpi4py
+mpirun -np 4 python md.py                               # 4 GPUs of one node
+srun -n 8 --gpus-per-task=1 --mpi=pmix python md.py    # 8 GPUs under Slurm
+```
+
+Each process computes its atoms and the ghosts around them, within twice the cutoff
+and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL), and mixes
+the experts for the composition of all the atoms. See
+[MDAPY on many processes](https://mushroomfire.github.io/mdapy/simulation/processes/).
+
+## Descriptors
+
+```python
+descriptors = potential.descriptors(alloy)   # (N, D)
+```
+
+The input of the fitting net for each atom, as `mirap descriptor --level fit`
+([Descriptors](../tutorials/active-learning.md#descriptors)). MDAPY's analyses of descriptors take
+them, e.g. to choose frames for training.
+
+## Which engine
+
+| | `pair_style mirap/kk` | MDAPY `MIRAP` | ASE `MIRAPMDCalculator` |
+|---|---|---|---|
+| models | S, M, L, XL and own models (not X) | the same | all, X included |
+| hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, one GPU |
+| precision | float32 | mixed or double (GPU), double (CPU) | float32 (MD) or float64 |
+| needs | LAMMPS built with the mirap sources | `pip install mdapy` | mirap, PyTorch, ASE |
+
+MDAPY's documentation describes the calculator in full:
+[MIRAP in MDAPY](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/).
