@@ -55,14 +55,15 @@ If you use MIRAP, please cite:
 
 > Y. Wu, X. Chang, T. Mäkinen, A. Esfandiarpour, T. Ala-Nissila and M. Alava,
 > Co-designing interatomic potentials with molecular dynamics shifts the
-> accuracy–speed Pareto frontier, arXiv:XXXX.XXXXX (2026).
+> accuracy–speed Pareto frontier, [arXiv:2612.16718](https://arxiv.org/abs/2612.16718) (2026).
 
 ```bibtex
 @article{wu2026mirap,
   title   = {Co-designing interatomic potentials with molecular dynamics shifts the accuracy--speed {Pareto} frontier},
   author  = {Wu, Yongchao and Chang, Xiaoya and M{\"a}kinen, Tero and Esfandiarpour, Amin and
              Ala-Nissila, Tapio and Alava, Mikko},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  journal = {arXiv preprint arXiv:2612.16718},
+  doi     = {10.48550/arXiv.2612.16718},
   year    = {2026}
 }
 ```

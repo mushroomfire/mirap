@@ -27,4 +27,4 @@ readout   : invariant contractions of degree-wise moments (Gram, bispectrum,
             equivariant coupling for higher correlation orders).
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
