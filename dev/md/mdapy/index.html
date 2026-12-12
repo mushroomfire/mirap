@@ -1622,10 +1622,11 @@ thermal conductivity and more.</p>
 local and message-passing architectures; X runs in
 <a href="../mirap-x/">LAMMPS</a> or with <a href="../../guide/prediction/#molecular-dynamics-with-ase">ASE</a>.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>mdapy<span class="w">             </span><span class="c1"># CPUs</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mdapy[cuda12]"</span><span class="w">   </span><span class="c1"># NVIDIA GPUs (CUDA 12)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span><span class="s2">"mdapy&gt;=2.3.0rc1"</span><span class="w">           </span><span class="c1"># CPUs</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span>--pre<span class="w"> </span><span class="s2">"mdapy[cuda12]&gt;=2.3.0rc1"</span><span class="w">   </span><span class="c1"># NVIDIA GPUs (CUDA 12)</span>
 </code></pre></div>
-<p>MIRAP needs MDAPY 2.3 or newer. MDAPY does not need mirap: it reads the model
+<p>MIRAP needs MDAPY 2.3.0rc1 or newer; until MDAPY 2.3.0 is released, <code>--pre</code> lets
+pip take the release candidate. MDAPY does not need mirap: it reads the model
 file only.</p>
 <h2 id="the-model">The model<a class="headerlink" href="#the-model" title="Permanent link">&para;</a></h2>
 <p>A pretrained model comes from the releases of
@@ -1760,7 +1761,7 @@ them, e.g. to choose frames for training.</p>
 <tr>
 <td>needs</td>
 <td>LAMMPS built with the mirap sources</td>
-<td><code>pip install mdapy</code></td>
+<td>MDAPY 2.3.0rc1 or newer</td>
 <td>mirap, PyTorch, ASE</td>
 </tr>
 </tbody>
