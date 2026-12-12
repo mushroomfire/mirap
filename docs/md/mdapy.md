@@ -14,11 +14,12 @@ local and message-passing architectures; X runs in
 ## Install
 
 ```bash
-pip install mdapy             # CPUs
-pip install "mdapy[cuda12]"   # NVIDIA GPUs (CUDA 12)
+pip install --pre "mdapy>=2.3.0rc1"           # CPUs
+pip install --pre "mdapy[cuda12]>=2.3.0rc1"   # NVIDIA GPUs (CUDA 12)
 ```
 
-MIRAP needs MDAPY 2.3 or newer. MDAPY does not need mirap: it reads the model
+MIRAP needs MDAPY 2.3.0rc1 or newer; until MDAPY 2.3.0 is released, `--pre` lets
+pip take the release candidate. MDAPY does not need mirap: it reads the model
 file only.
 
 ## The model
@@ -139,7 +140,7 @@ them, e.g. to choose frames for training.
 | models | S, M, L, XL and own models (not X) | the same | all, X included |
 | hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, one GPU |
 | precision | float32 | mixed or double (GPU), double (CPU) | float32 (MD) or float64 |
-| needs | LAMMPS built with the mirap sources | `pip install mdapy` | mirap, PyTorch, ASE |
+| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0rc1 or newer | mirap, PyTorch, ASE |
 
 MDAPY's documentation describes the calculator in full:
 [MIRAP in MDAPY](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/).
