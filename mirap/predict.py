@@ -22,6 +22,7 @@ the training). One compressed NumPy archive per set, ``np.load("test.npz")``:
 | ``energy`` | (frames, 2) | energy per atom (eV/atom): reference, predicted |
 | ``force`` | (atoms, 6) | forces (eV/Å): reference x y z, predicted x y z |
 | ``stress`` | (frames, 12) | stress (GPa, positive under tension): reference xx yy zz yz xz xy, predicted xx yy zz yz xz xy |
+| ``mforce`` | (atoms, 6) | models with spin: magnetic forces -dE/dm (eV/μB): reference x y z, predicted x y z |
 | ``natoms`` | (frames,) | atoms per frame (the rows of ``force`` follow the frames) |
 | ``meta`` | () | JSON: units, conventions, model, data, MAE and RMSE |
 
@@ -48,8 +49,14 @@ from .report import EV_A3_TO_GPA, rel
 
 # xx yy zz yz xz xy (Voigt) of a row-major 3x3 tensor
 VOIGT = [0, 4, 8, 5, 2, 1]
-UNITS = {"energy": "eV/atom", "force": "eV/A", "stress": "GPa (positive under tension)"}
+UNITS = {"energy": "eV/atom", "force": "eV/A", "stress": "GPa (positive under tension)",
+         "mforce": "eV/muB (-dE/dm)"}
 KEYS = ("energy", "force", "stress", "natoms")
+
+
+def _keys(arrays: Dict) -> tuple:
+    """The arrays of a set: ``mforce`` only of a model with spin."""
+    return KEYS + (("mforce",) if "mforce" in arrays else ())
 
 
 @torch.no_grad()
@@ -57,7 +64,7 @@ KEYS = ("energy", "force", "stress", "natoms")
 def batch_arrays(efv, batch: Dict) -> Dict[str, np.ndarray]:
     """The prediction arrays of one collated batch (see the module docstring)."""
     with torch.enable_grad():
-        ei, f, v = efv(batch, create_graph=False)
+        ei, f, v, *mf = efv(batch, create_graph=False)
     ns, sidx = batch["num_structures"], batch["struct_idx"]
     dev, f64 = ei.device, torch.float64
     na = batch["natoms"].to(f64)
@@ -69,17 +76,21 @@ def batch_arrays(efv, batch: Dict) -> Dict[str, np.ndarray]:
     f_ref = torch.where(batch["force_mask"].unsqueeze(-1), batch["forces"].to(f64), nan)
     s_ref = torch.where(batch["virial_mask"].unsqueeze(-1), batch["virial"].to(f64) * to_gpa, nan)
     f32 = np.float32
+    spin = {}
+    if mf:
+        m_ref = torch.where(batch["mforce_mask"].unsqueeze(-1), batch["mforces"].to(f64), nan)
+        spin["mforce"] = torch.cat([m_ref, mf[0].detach().to(f64)], 1).cpu().numpy().astype(f32)
     return {"energy": torch.stack([e_ref, et], 1).cpu().numpy().astype(f32),
             "force": torch.cat([f_ref, f.detach().to(f64)], 1).cpu().numpy().astype(f32),
             "stress": torch.cat([s_ref[:, VOIGT], (vs * to_gpa)[:, VOIGT]], 1).cpu().numpy().astype(f32),
-            "natoms": batch["natoms"].cpu().numpy().astype(np.int64)}
+            "natoms": batch["natoms"].cpu().numpy().astype(np.int64), **spin}
 
 
 def _concat(chunks: List[Dict[str, np.ndarray]]) -> Dict[str, np.ndarray]:
     if not chunks:
         return {"energy": np.zeros((0, 2), np.float32), "force": np.zeros((0, 6), np.float32),
                 "stress": np.zeros((0, 12), np.float32), "natoms": np.zeros(0, np.int64)}
-    return {k: np.concatenate([c[k] for c in chunks]) for k in KEYS}
+    return {k: np.concatenate([c[k] for c in chunks]) for k in _keys(chunks[0])}
 
 
 def predict_lists(efv, store, lists, comm=None, work_dir: str = ".") -> Optional[Dict[str, np.ndarray]]:
@@ -96,7 +107,7 @@ def predict_lists(efv, store, lists, comm=None, work_dir: str = ".") -> Optional
     os.makedirs(work_dir, exist_ok=True)
     part = os.path.join(work_dir, f".predict_part{rank}.npz")
     np.savez(part, order=np.array(mine, dtype=np.int64),
-             **{f"{k}{j}": c[k] for j, c in enumerate(chunks) for k in KEYS})
+             **{f"{k}{j}": c[k] for j, c in enumerate(chunks) for k in _keys(c)})
     comm.barrier()
     out = None
     if comm.main:
@@ -105,7 +116,8 @@ def predict_lists(efv, store, lists, comm=None, work_dir: str = ".") -> Optional
             p = os.path.join(work_dir, f".predict_part{r}.npz")
             with np.load(p) as z:
                 for j, k in enumerate(z["order"]):
-                    by_batch[int(k)] = {key: z[f"{key}{j}"] for key in KEYS}
+                    by_batch[int(k)] = {key: z[f"{key}{j}"] for key in UNITS.keys() | set(KEYS)
+                                        if f"{key}{j}" in z}
             os.remove(p)
         out = _concat([by_batch[k] for k in range(len(lists))])
     comm.barrier()
@@ -117,7 +129,10 @@ def errors(arrays: Dict[str, np.ndarray]) -> Dict[str, Dict[str, float]]:
     the 6 stress components (GPa) over the frames that have the label, as
     training reports them."""
     out = {}
-    for key, scale, unit in (("energy", 1e3, "meV/atom"), ("force", 1e3, "meV/A"), ("stress", 1.0, "GPa")):
+    for key, scale, unit in (("energy", 1e3, "meV/atom"), ("force", 1e3, "meV/A"), ("stress", 1.0, "GPa"),
+                             ("mforce", 1e3, "meV/muB")):
+        if key not in arrays:
+            continue
         a = arrays[key].astype(np.float64)
         h = a.shape[1] // 2
         r, p = a[:, :h], a[:, h:]
@@ -135,14 +150,15 @@ def save(path: str, arrays: Dict[str, np.ndarray], **meta) -> Dict:
     info = {"units": UNITS, "columns": "reference first, then predicted",
             "stress_components": "xx yy zz yz xz xy", "errors": err, **meta}
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    np.savez_compressed(path, **{k: arrays[k] for k in KEYS}, meta=np.array(json.dumps(info)))
+    np.savez_compressed(path, **{k: arrays[k] for k in _keys(arrays)}, meta=np.array(json.dumps(info)))
     return err
 
 
 def summary(name: str, err: Dict, n: int) -> str:
     e, f, s = err["energy"], err["force"], err["stress"]
     return (f"{name}: {n} frames · MAE / RMSE E {e['mae']:.2f} / {e['rmse']:.2f} meV/atom · "
-            f"F {f['mae']:.1f} / {f['rmse']:.1f} meV/Å · S {s['mae']:.4f} / {s['rmse']:.4f} GPa")
+            f"F {f['mae']:.1f} / {f['rmse']:.1f} meV/Å · S {s['mae']:.4f} / {s['rmse']:.4f} GPa"
+            + (f" · M {err['mforce']['mae']:.2f} / {err['mforce']['rmse']:.2f} meV/μB" if "mforce" in err else ""))
 
 
 def open_frames(data: str, cfg, dev, dt, batch_atoms: int = 20000, energy_key: str = "energy",

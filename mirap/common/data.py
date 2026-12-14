@@ -48,8 +48,11 @@ def _parse_frame_block(block, energy_key="energy"):
     """Parse one frame from a list of text lines (picklable for mp.Pool).
 
     Reads extended XYZ with a ``Properties=...`` schema. Only
-    ``species:S:1``, ``pos:R:3``, and ``force:R:3`` / ``forces:R:3`` are
-    consumed — any other columns are silently ignored. Energy / virial /
+    ``species:S:1``, ``pos:R:3``, ``force:R:3`` / ``forces:R:3``, the magnetic
+    moments ``magmoms`` (Bohr magneton; ``R:3``, or ``R:1`` for collinear
+    moments, taken along z) and the magnetic forces ``mforces`` (-dE/dm, eV
+    per Bohr magneton; the same) are consumed —
+    any other columns are silently ignored. Energy / virial /
     stress / lattice come from the comment-line key=value tags; see
     ``_parse_comment`` for strict-mode validation rules.
     """
@@ -98,6 +101,14 @@ def _parse_frame_block(block, energy_key="energy"):
         _, f_col, f_w = schema[force_key]
         f_off = _numeric_offset(f_col)
         frame["forces"] = arr[:, f_off:f_off + f_w].copy()
+    for name in ("magmoms", "mforces"):
+        _, col, w = schema.get(name, (None, 0, 0))
+        if w not in (1, 3):
+            continue
+        off = _numeric_offset(col)
+        v = np.zeros((natoms, 3))
+        v[:, 3 - w:] = arr[:, off:off + w]
+        frame[name] = v
     return frame
 
 

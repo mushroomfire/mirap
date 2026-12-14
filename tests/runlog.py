@@ -8,7 +8,7 @@
 import os
 import re
 
-LINE = re.compile(r"^\s+(train|valid|test)\s+MAE E (\S+) meV/atom · F (\S+) meV/Å · S (\S+) GPa\s*$")
+LINE = re.compile(r"^\s+(train|valid|test)\s+MAE E (\S+) meV/atom · F (\S+) meV/Å · S (\S+) GPa(?: · M (\S+) meV/μB)?\s*$")
 
 
 def final_errors(out_dir) -> dict:
@@ -22,4 +22,6 @@ def final_errors(out_dir) -> dict:
         if m:
             out[m.group(1)] = {"E_mae": float(m.group(2)), "F_mae": float(m.group(3)),
                                "S_mae": float(m.group(4))}
+            if m.group(5):                                  # a model with spin
+                out[m.group(1)]["M_mae"] = float(m.group(5))
     return out

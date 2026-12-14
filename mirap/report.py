@@ -19,7 +19,7 @@ from typing import Dict, Optional
 import torch
 
 EV_A3_TO_GPA = 160.21766208                 # 1 eV/Å³ in GPa
-UNITS = {"E": "meV/atom", "F": "meV/Å", "S": "GPa"}
+UNITS = {"E": "meV/atom", "F": "meV/Å", "S": "GPa", "M": "meV/μB"}
 METRICS = ("E_mae", "F_mae", "S_mae", "E_rmse", "F_rmse", "S_rmse")
 
 
@@ -154,6 +154,10 @@ def model_lines(model, n_muon: int, n_adam: int, frozen: int) -> list:
            + f" · D {model.dim}"]
     out.append(f"        fitting net {list(cfg.neurons)}"
                + (f" · MoLE {cfg.mole_experts} experts" if cfg.mole_experts else ""))
+    if model.spin is not None:
+        sc = model.spin.sc
+        out.append(f"        spin: magnetic moments as an input · channels {list(sc.widths)} (l 0–{model.spin.l_max})"
+                   f" · quadrupole {sc.quadrupole} · {model.spin.dim()} of the D features")
     if model.mp is not None:
         layers = model.mp_stack
         out.append(f"        {len(layers)} message layer" + ("s" if len(layers) > 1 else "")
@@ -208,14 +212,16 @@ class EpochTable:
 
     SETS = ("train", "valid")
 
-    def __init__(self, log, sets=SETS):
+    def __init__(self, log, sets=SETS, spin: bool = False):
         self.log = log
         self.sets = sets
+        self.spin = spin                       # the magnetic forces' column
 
     def header(self):
-        self.log("MAE: E meV/atom, F meV/Å, S GPa")
+        self.log("MAE: E meV/atom, F meV/Å, S GPa" + (", M (magnetic force) meV/μB" if self.spin else ""))
         self.log(f"{'epoch':>5} {'lr':>8} {'loss':>9}  "
-                 + "".join(f"{s + '_E':>8} {s + '_F':>8} {s + '_S':>8}  " for s in self.sets)
+                 + "".join(f"{s + '_E':>8} {s + '_F':>8} {s + '_S':>8} " + (f"{s + '_M':>8} " if self.spin else "")
+                           + " " for s in self.sets)
                  + f"{'time':>8}")
 
     def row(self, epoch, lr, loss, metrics: Dict[str, Dict], seconds):
@@ -223,12 +229,13 @@ class EpochTable:
         for s in self.sets:
             m = metrics.get(s)
             if not m or math.isnan(m.get("F_mae", float("nan"))):
-                cells.append(f"{'–':>8} {'–':>8} {'–':>8}  ")
+                cells.append(f"{'–':>8} {'–':>8} {'–':>8} " + (f"{'–':>8} " if self.spin else "") + " ")
             else:
-                cells.append(f"{m['E_mae']:8.2f} {m['F_mae']:8.1f} {m['S_mae']:8.4f}  ")
+                cells.append(f"{m['E_mae']:8.2f} {m['F_mae']:8.1f} {m['S_mae']:8.4f} "
+                             + (f"{m['M_mae']:8.2f} " if self.spin else "") + " ")
         self.log(f"{epoch:5d} {lr:8.1e} {loss:9.4g}  " + "".join(cells) + f"{hms(seconds):>8}")
 
 
 def metrics_line(m: Dict) -> str:
     return (f"MAE E {m['E_mae']:.2f} meV/atom · F {m['F_mae']:.1f} meV/Å · "
-            f"S {m['S_mae']:.4f} GPa")
+            f"S {m['S_mae']:.4f} GPa" + (f" · M {m['M_mae']:.2f} meV/μB" if "M_mae" in m else ""))

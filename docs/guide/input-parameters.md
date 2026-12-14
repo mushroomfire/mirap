@@ -254,6 +254,12 @@ A MoLE model is exported for one composition, with the experts merged
 ([Export](../reference/export.md#models-with-composition-experts)). The released tiers
 use `mole_experts = 8`.
 
+### Magnetic moments (`spin`)
+
+| key | default | meaning |
+|---|---|---|
+| `spin` | `null` | `true` or a table: the atoms' magnetic moments (the column `magmoms` of the [training data](training-data.md#magnetic-moments)) are an input of the model beside the positions, and the model gives the magnetic forces $-\partial E/\partial\mathbf m_i$. The energy does not change when all moments are rotated or reversed together (no spin–orbit coupling). Local models only. The keys of the table: `widths` `[8, 4, 3]`, the channels of the moments of the neighbours per degree $l$; `quadrupole` `2`, the channels of the second-order term (0: none); `geometry` `4`, the geometric channels that the angular ones are contracted with. `null`: without moments. |
+
 ### Message passing (`mp`)
 
 `[model.mp]` adds message layers: each atom passes a feature vector
@@ -372,6 +378,7 @@ are split over the sets in proportion to their share of an epoch.
 | `lambda_e` | `20.0` | Weight of the energy-per-atom MAE. |
 | `lambda_f` | `20.0` | Weight of the mean per-atom force-error norm. |
 | `lambda_v` | `5.0` | Weight of the virial MAE per atom (six components). |
+| `lambda_m` | `20.0` | Models with `spin`: weight of the mean per-atom norm of the magnetic-force error (eV/μB). |
 | `energy_loss` | `"mae"` | `"squared"`: the energy term is the squared energy error per atom over twice its running MAE, so a frame k times worse than the typical one is weighed k times as much (rare configurations with large errors, e.g. a defect path among many bulk frames); the `lambda_e` of an MAE run applies unchanged. |
 | `force_loss` | `"mae"` | `"squared"`: the force term is the squared per-atom force-error norm over twice its running mean, so an atom k times worse than the typical one is weighed k times as much (e.g. the one defect atom of a large cell, whose error the mean over the atoms hides); `lambda_f` applies unchanged. |
 | `stage2_start` | `0.0` | Second stage from this fraction of the training steps on: `lambda_e` × `stage2_energy_factor`, the cosine schedule continuing; `0` = one stage. |

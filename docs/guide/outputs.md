@@ -80,6 +80,7 @@ Two comment lines, then one row per evaluated epoch:
 | `loss` | mean training loss of the epoch |
 | `train_E`, `train_F`, `train_S` | MAE on the training sample (meV/atom, meV/Å, GPa); `nan` when not evaluated |
 | `valid_E`, `valid_F`, `valid_S` | the same on the validation set; `nan` without one |
+| `train_M`, `valid_M` | models with `spin` only: MAE of the magnetic forces (meV/μB) |
 | `time_s` | wall time of the epoch, including the evaluation (s) |
 
 A resumed run truncates the file to the epoch of the state before it
@@ -145,6 +146,7 @@ a MoLE model, the composition and the expert weights $\alpha$ of the merge.
 |---|---|---|
 | `energy` | (frames, 2) | energy per atom (eV/atom): reference, predicted |
 | `force` | (atoms, 6) | forces (eV/Å): reference `x y z`, predicted `x y z` |
+| `mforce` | (atoms, 6) | models with `spin` only: magnetic forces (eV/μB), in the same order |
 | `stress` | (frames, 12) | stress −W/V (GPa, positive under tension): reference `xx yy zz yz xz xy`, predicted `xx yy zz yz xz xy` |
 | `natoms` | (frames,) | atoms per frame |
 | `meta` | () | JSON string: `units`, `columns`, `stress_components`, `errors`, the model, the data or set |

@@ -101,6 +101,8 @@ ghost_exchange.register_autograd(lambda ctx, g: ghost_reverse(g))
 def pair_function(model: MIRAPModel) -> Callable:
     """The traced function: ``(rij, pi, pj, types, own, rad, ang[, x])`` ->
     (E_i, dE/dr_ij) (see the module docstring)."""
+    if model.spin is not None:
+        raise NotImplementedError("mirap export_pt2: no magnetic moments yet (a model with spin)")
     xsub = model.x_subset
     exchange = ghost_exchange if (model.mp is not None or model.xnet is not None) else None
 

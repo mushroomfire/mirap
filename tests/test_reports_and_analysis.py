@@ -235,10 +235,10 @@ def test_loss_out_cli_draws_the_learning_curves(tmp_path, monkeypatch, capsys):
     import matplotlib
     matplotlib.use("Agg")
     from mirap import plot as mplot
-    from mirap.train import LOSS_OUT_HEADER, loss_out_row
+    from mirap.train import loss_out_header, loss_out_row
     path = tmp_path / "loss.out"
     with open(path, "w") as f:
-        f.write(LOSS_OUT_HEADER)
+        f.write(loss_out_header())
         for epoch in (5, 10, 15):
             m = {"E_mae": 10.0 / epoch, "F_mae": 100.0 / epoch, "S_mae": 1.0 / epoch}
             f.write(loss_out_row(epoch, 1e-3, 5.0 / epoch, m, m, 1.0))

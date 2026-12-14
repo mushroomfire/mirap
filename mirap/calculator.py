@@ -105,6 +105,12 @@ def search_pairs(pos, cell, nat, rc: float, max_triples: int = 1 << 24):
     return torch.cat(pis), torch.cat(pjs), torch.cat(shs), wrap, nrep
 
 
+def magnetic_moments(atoms) -> np.ndarray:
+    """(N, 3) initial magnetic moments of ASE atoms, collinear ones along z."""
+    m = np.asarray(atoms.get_initial_magnetic_moments(), dtype=np.float64)
+    return m if m.ndim == 2 else np.stack([0.0 * m, 0.0 * m, m], axis=1)
+
+
 class MIRAPCalculator(Calculator):
     """MIRAP as an ASE calculator: energy, per-atom energies, forces, stress
     and per-atom stresses.
@@ -117,6 +123,11 @@ class MIRAPCalculator(Calculator):
     are -W_i / V, symmetrised; they add up to ``stress``. Models with one
     message layer compute them only when asked for (three more gradients of
     the message features); MIRAP-X and models with more layers have none.
+
+    A model with spin takes the magnetic moments (Bohr magneton) from
+    ``atoms.set_initial_magnetic_moments`` ((N, 3), or (N,) along z; zero if
+    not set) as given, without relaxing them; ``results["mforces"]`` are the
+    magnetic forces -dE/dm (N, 3) in eV per Bohr magneton.
     """
     implemented_properties = ["energy", "free_energy", "energies", "forces", "stress", "stresses"]
 
@@ -139,13 +150,18 @@ class MIRAPCalculator(Calculator):
             raise ValueError("MIRAPCalculator needs a cell (every structure is periodic)")
         frame = {"natoms": len(a), "species": a.get_chemical_symbols(),
                  "positions": np.asarray(a.get_positions(), dtype=np.float64), "cell": cell}
+        if self.model.spin is not None:
+            frame["magmoms"] = magnetic_moments(a)
         store = build_store([frame], self.model.cfg, self.device, self.dtype)
         mp = bool(self.model.mp_stack)
         local = not mp and self.model.xnet is None
         centroid = local or "stresses" in properties
         with torch.enable_grad():
             batch = store.collate([0])
-            ei, f, v = self.efv.centroid(batch) if mp and centroid else self.efv(batch, create_graph=False)
+            ei, f, v, *mf = (self.efv.centroid(batch) if mp and centroid
+                             else self.efv(batch, create_graph=False))
+            if self.model.spin is not None and not mf:
+                mf = [self.efv(batch, create_graph=False)[3]]
         e = ei.detach().double().cpu().numpy()
         wi = v.detach().double().cpu().numpy().reshape(-1, 3, 3)
         vol = abs(np.linalg.det(cell))
@@ -156,6 +172,8 @@ class MIRAPCalculator(Calculator):
             "forces": f.detach().double().cpu().numpy(),
             "stress": np.array([s[0, 0], s[1, 1], s[2, 2], s[1, 2], s[0, 2], s[0, 1]]),
         }
+        if mf:
+            self.results["mforces"] = mf[0].detach().double().cpu().numpy()
         if centroid:
             si = -0.5 * (wi + wi.transpose(0, 2, 1)) / vol
             self.results["stresses"] = np.stack(
@@ -183,6 +201,8 @@ class MIRAPCalculator(Calculator):
             raise ValueError("MIRAPCalculator needs a cell (every structure is periodic)")
         frame = {"natoms": len(atoms), "species": atoms.get_chemical_symbols(),
                  "positions": np.asarray(atoms.get_positions(), dtype=np.float64), "cell": cell}
+        if self.model.spin is not None:
+            frame["magmoms"] = magnetic_moments(atoms)
         batch = build_store([frame], self.model.cfg, self.device, self.dtype).collate([0])
         return features(self.model, batch)[LEVELS.index(level)].double().cpu().numpy()
 
@@ -258,6 +278,9 @@ class MIRAPMDCalculator(Calculator):
             base = checkpoint.to(self.device)
         else:
             base = load_model(checkpoint, self.device, torch.float64)
+        if base.spin is not None:
+            raise NotImplementedError("MIRAPMDCalculator has no magnetic moments yet (a model with spin): "
+                                      "use MIRAPCalculator")
         self.base = base.eval()
         cfg = base.cfg
         self.lut = _species_index(list(cfg.type_names))

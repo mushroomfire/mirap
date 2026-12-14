@@ -145,6 +145,19 @@ class StreamDataStore:
         self._f_all = torch.from_numpy(
             np.concatenate(f_parts).astype(np_dtype, copy=False))
 
+        # the magnetic moments (every frame, or none: a model with spin asks
+        # for them) and the magnetic forces, a label of their own
+        with_m = [s["natoms"] for s in structures if "magmoms" in s]
+        self.has_magmoms = len(with_m) == self.n and self.n > 0
+        self._m_all = self._mf_all = None
+        if self.has_magmoms:
+            self._m_all = torch.from_numpy(np.concatenate(
+                [np.asarray(s["magmoms"]).reshape(-1, 3) for s in structures]).astype(np_dtype, copy=False))
+            self._mf_flag_t = torch.tensor(["mforces" in s for s in structures], dtype=torch.bool)
+            self._mf_all = torch.from_numpy(np.concatenate(
+                [np.asarray(s["mforces"]).reshape(-1, 3) if "mforces" in s
+                 else np.zeros((s["natoms"], 3)) for s in structures]).astype(np_dtype, copy=False))
+
         v_parts = []
         for s in structures:
             if "virial" in s:
@@ -272,12 +285,18 @@ class StreamDataStore:
             "has_f": bool(self._f_flag_t[idx_t].any()),
             "has_v": bool(self._v_flag_t[idx_t].any()),
         })
+        if self.has_magmoms:
+            out.update({
+                "magmoms": _stage(self._cat(self._m_all, idx, self._nat_cum)),
+                "mforces": _stage(self._cat(self._mf_all, idx, self._nat_cum)),
+                "mforce_mask": _stage(torch.repeat_interleave(self._mf_flag_t[idx_t], nat_t))})
         return out
 
     _KEYS = ("atom_types", "struct_idx", "energy", "weight", "natoms",
              "energy_mask", "forces", "force_mask", "virial", "virial_mask",
              "volumes", "pair_i_rad", "pair_j_rad", "rij_rad", "pair_i_ang",
              "pair_j_ang", "rij_ang")
+    _SPIN_KEYS = ("magmoms", "mforces", "mforce_mask")
 
     def _finalize(self, staged: Dict) -> Dict:
         """Device half of collate: ship the staged host tensors to the
@@ -286,7 +305,7 @@ class StreamDataStore:
         batch = {"N": staged["N"], "num_structures": staged["num_structures"],
                  "has_e": staged["has_e"], "has_f": staged["has_f"],
                  "has_v": staged["has_v"]}
-        for key in self._KEYS:
+        for key in self._KEYS + (self._SPIN_KEYS if self.has_magmoms else ()):
             t = staged[key]
             batch[key] = (t.to(dev, non_blocking=True) if self._pin
                           else t.to(dev))
@@ -386,6 +405,9 @@ def _preprocess_one_frame(args):
         s["forces"] = frame["forces"].astype(dtype)
     if "virial" in frame:
         s["virial"] = frame["virial"].astype(dtype)
+    for key in ("magmoms", "mforces"):
+        if key in frame:
+            s[key] = frame[key].astype(dtype)
     return s
 
 

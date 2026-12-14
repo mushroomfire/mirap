@@ -32,6 +32,25 @@ Co  1.778  1.778  0.000   0.0412 -0.1170  0.0082
 A frame may lack energy, forces or virial; the missing label then does not
 enter the loss. Tag names are case-insensitive.
 
+### Magnetic moments
+
+A model with [`spin`](input-parameters.md#magnetic-moments-spin) reads two more per-atom columns, under exactly
+these names:
+
+```text
+Properties=species:S:1:pos:R:3:force:R:3:magmoms:R:3:mforces:R:3
+```
+
+| column | required | meaning |
+|---|---|---|
+| `magmoms:R:3` | yes | Magnetic moment of the atom (μB): an input, like the position. `magmoms:R:1` is a collinear moment, taken along z. |
+| `mforces:R:3` | no | Magnetic force $-\partial E/\partial\mathbf m_i$ (eV/μB) at fixed positions and moments: a label, like the force. `mforces:R:1` is its z component. |
+
+`mforces` comes from a calculation that constrains the moments (it is the constraining field). A
+self-consistent calculation without constraints is at a minimum of the energy with
+respect to the moments, so it gives no `mforces`; its frames train the energy, the forces and the virial at
+their moments. Models without `spin` ignore both columns.
+
 ## Array datasets
 
 For very large datasets the frames are stored as flat arrays in one
@@ -51,7 +70,9 @@ energy.npy  (F,)      float64  eV
 virial.npy  (F, 9)    float32  eV  (= −stress · volume)
 subset.npy  (F,)      int16    optional, not read in training: subset index, names in meta.json "subset_names" (examples/omat24)
 weight.npy  (F,)      float32  optional: the frame's weight in the loss (default 1)
-labels.npy  (F,)      uint8    optional: bit mask of the labels present (1 energy, 2 forces, 4 virial; default all)
+magmoms.npy (A, 3)    float32  optional: magnetic moments (μB)
+mforces.npy (A, 3)    float32  optional: magnetic forces (eV/μB)
+labels.npy  (F,)      uint8    optional: bit mask of the labels present (1 energy, 2 forces, 4 virial, 8 magnetic forces; default all)
 meta.json             type_names, n_frames, n_atoms, …
 ```
 

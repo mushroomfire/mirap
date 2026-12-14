@@ -23,7 +23,14 @@ labels; :func:`write_xyz_frames`):
 
     weight  (F,)   float32     the frame's weight in the loss (default 1)
     labels  (F,)   uint8       bit mask of the labels present: 1 energy,
-                               2 forces, 4 virial (default all)
+                               2 forces, 4 virial, 8 mforces (default the
+                               first three)
+
+and, for frames with magnetic moments (every frame, or none):
+
+    magmoms (A, 3) float32     Bohr magneton
+    mforces (A, 3) float32     -dE/dm, eV per Bohr magneton (if some frame
+                               has them)
 
 No neighbour lists are stored: :class:`ArrayStore` searches neighbours on
 the device per batch (:func:`search_neighbors_flat`, or the Triton kernel of mirap/nbr_kernel.py on CUDA), so host memory
@@ -46,14 +53,15 @@ from .nbr_kernel import HAVE_TRITON, search_neighbors_triton
 
 FIELDS = ("natoms", "offset", "pos", "types", "forces", "cell", "energy", "virial")
 OPTIONAL_FIELDS = ("weight", "labels")
-LABEL_ENERGY, LABEL_FORCES, LABEL_VIRIAL = 1, 2, 4
+SPIN_FIELDS = ("magmoms", "mforces")
+LABEL_ENERGY, LABEL_FORCES, LABEL_VIRIAL, LABEL_MFORCES = 1, 2, 4, 8
 ALL_LABELS = LABEL_ENERGY | LABEL_FORCES | LABEL_VIRIAL
 
 
 def array_files(path: str) -> List[str]:
     """The files of the array directory ``path``."""
     return (["meta.json"] + [f"{k}.npy" for k in FIELDS]
-            + [f"{k}.npy" for k in OPTIONAL_FIELDS
+            + [f"{k}.npy" for k in OPTIONAL_FIELDS + SPIN_FIELDS
                if os.path.exists(os.path.join(path, f"{k}.npy"))])
 
 
@@ -65,7 +73,8 @@ class ArrayWriter:
     ``positions, symbols, cell, energy, forces`` and
     either ``virial`` (9, positive under compression) or ``stress`` (ASE, eV/Å³). A label
     given as None is absent from that frame (masked out of the loss and the
-    metrics); ``weight`` is the frame's weight in the loss."""
+    metrics); ``weight`` is the frame's weight in the loss; ``magmoms`` the
+    magnetic moments (all frames or none) and ``mforces`` their label."""
 
     def __init__(self, out_dir: str, type_names: Sequence[str]):
         self.out_dir = out_dir
@@ -73,10 +82,16 @@ class ArrayWriter:
         self.index = {n: i for i, n in enumerate(self.type_names)}
         self.parts: Dict[str, list] = {k: [] for k in
                                        ("natoms", "pos", "types", "forces",
-                                        "cell", "energy", "virial", "weight", "labels")}
+                                        "cell", "energy", "virial", "weight", "labels",
+                                        "magmoms", "mforces")}
 
     def add(self, positions, symbols, cell, energy, forces, virial=None,
-            stress=None, weight: float = 1.0):
+            stress=None, weight: float = 1.0, magmoms=None, mforces=None):
+        if mforces is not None and magmoms is None:
+            raise ValueError("a frame with magnetic forces (mforces) but no magnetic moments (magmoms)")
+        if (magmoms is None) != (not self.parts["magmoms"]) and self.parts["natoms"]:
+            raise ValueError("magnetic moments (magmoms) in some frames only: give them in every frame, "
+                             "or in none (0 for an atom without a moment)")
         cell = np.asarray(cell, dtype=np.float64).reshape(3, 3)
         pos, _ = wrap_positions(np.asarray(positions, dtype=np.float64), cell)
         if virial is None and stress is not None:
@@ -84,7 +99,8 @@ class ArrayWriter:
             virial = -np.asarray(stress, dtype=np.float64).reshape(3, 3) * vol
         labels = ((LABEL_ENERGY if energy is not None else 0)
                   | (LABEL_FORCES if forces is not None else 0)
-                  | (LABEL_VIRIAL if virial is not None else 0))
+                  | (LABEL_VIRIAL if virial is not None else 0)
+                  | (LABEL_MFORCES if mforces is not None else 0))
         self.parts["natoms"].append(len(pos))
         self.parts["pos"].append(pos.astype(np.float32))
         self.parts["types"].append(np.array([self.index[s] for s in symbols],
@@ -97,6 +113,10 @@ class ArrayWriter:
                                     else np.asarray(virial, dtype=np.float32).reshape(9))
         self.parts["weight"].append(float(weight))
         self.parts["labels"].append(labels)
+        if magmoms is not None:
+            self.parts["magmoms"].append(np.asarray(magmoms, dtype=np.float32).reshape(len(pos), 3))
+            self.parts["mforces"].append(np.zeros((len(pos), 3), np.float32) if mforces is None
+                                         else np.asarray(mforces, dtype=np.float32).reshape(len(pos), 3))
 
     def close(self, extra_meta: Optional[Dict] = None):
         os.makedirs(self.out_dir, exist_ok=True)
@@ -115,6 +135,10 @@ class ArrayWriter:
         labels = np.asarray(self.parts["labels"], dtype=np.uint8)
         if (weight != 1).any() or (labels != ALL_LABELS).any():
             arrays.update(weight=weight, labels=labels)
+        if self.parts["magmoms"]:
+            arrays["magmoms"] = np.concatenate(self.parts["magmoms"])
+            if (labels & LABEL_MFORCES).any():
+                arrays["mforces"] = np.concatenate(self.parts["mforces"])
         for k, v in arrays.items():
             np.save(os.path.join(self.out_dir, f"{k}.npy"), v)
         meta = {"type_names": self.type_names, "n_frames": int(len(natoms)),
@@ -127,11 +151,14 @@ class ArrayWriter:
 def write_xyz_frames(frames: Sequence[Dict], out_dir: str, type_names: Sequence[str],
                      extra_meta: Optional[Dict] = None):
     """Write frames read by :func:`mirap.common.data.read_xyz` as an array
-    directory, with their ``weight=`` and missing labels."""
+    directory, with their ``weight=`` and missing labels, and their magnetic
+    moments and forces when every frame has moments."""
     w = ArrayWriter(out_dir, type_names)
+    spin = all("magmoms" in f for f in frames)
     for f in frames:
         w.add(f["positions"], f["species"], f["cell"], f.get("energy"), f.get("forces"),
-              virial=f.get("virial"), weight=f.get("weight", 1.0))
+              virial=f.get("virial"), weight=f.get("weight", 1.0), magmoms=f["magmoms"] if spin else None,
+              mforces=f.get("mforces") if spin else None)
     w.close(extra_meta)
 
 
@@ -150,6 +177,14 @@ def merge_array_dirs(parts: Sequence[str], out_dir: str, extra_meta=None):
               "types": ((A,), np.uint8), "forces": ((A, 3), np.float32),
               "cell": ((F, 3, 3), np.float32), "energy": ((F,), np.float64),
               "virial": ((F, 9), np.float32)}
+    per_atom = ["pos", "types", "forces"]
+    for k in SPIN_FIELDS:
+        have = [os.path.exists(os.path.join(p, f"{k}.npy")) for p in parts]
+        if k == "magmoms" and any(have) and not all(have):
+            raise ValueError("magmoms in some parts only")
+        if any(have):
+            shapes[k] = ((A, 3), np.float32)
+            per_atom.append(k)
     out = {k: np.lib.format.open_memmap(os.path.join(out_dir, f"{k}.npy"), "w+",
                                         dtype=dt, shape=sh)
            for k, (sh, dt) in shapes.items()}
@@ -158,8 +193,10 @@ def merge_array_dirs(parts: Sequence[str], out_dir: str, extra_meta=None):
         nf, na = m["n_frames"], m["n_atoms"]
         for k in ("natoms", "cell", "energy", "virial"):
             out[k][f0:f0 + nf] = np.load(os.path.join(p, f"{k}.npy"), mmap_mode="r")
-        for k in ("pos", "types", "forces"):
-            out[k][a0:a0 + na] = np.load(os.path.join(p, f"{k}.npy"), mmap_mode="r")
+        for k in per_atom:
+            f = os.path.join(p, f"{k}.npy")
+            if os.path.exists(f):                     # (a part without mforces: zeros, not labelled)
+                out[k][a0:a0 + na] = np.load(f, mmap_mode="r")
         f0 += nf
         a0 += na
     natoms = np.asarray(out["natoms"])
@@ -273,6 +310,15 @@ class ArrayStore:
             f = os.path.join(path, f"{k}.npy")
             if os.path.exists(f):
                 a[k] = np.load(f)
+        self.spin = getattr(cfg, "spin", None) is not None
+        if self.spin:
+            for k in SPIN_FIELDS:
+                f = os.path.join(path, f"{k}.npy")
+                if os.path.exists(f):
+                    a[k] = np.load(f, mmap_mode=mode)
+            if "magmoms" not in a:
+                raise ValueError(f"{path}: a model with spin needs the magnetic moments of every frame "
+                                 "(the column magmoms of the xyz file)")
         remap = np.array([cfg.type_names.index(n) if n in cfg.type_names else 255
                           for n in meta["type_names"]] + [255] * (256 - len(meta["type_names"])),
                          dtype=np.uint8)
@@ -342,6 +388,12 @@ class ArrayStore:
             g["energy_mask"] = (lab & LABEL_ENERGY) > 0
             g["virial_mask"] = (lab & LABEL_VIRIAL) > 0
             g["force_mask"] = np.repeat((lab & LABEL_FORCES) > 0, nat)
+        if self.spin:
+            g["magmoms"] = a["magmoms"][atom_idx]
+            has = "mforces" in a                      # (then the labels are there too)
+            g["mforces"] = a["mforces"][atom_idx] if has else np.zeros_like(g["magmoms"])
+            g["mforce_mask"] = (np.repeat((lab & LABEL_MFORCES) > 0, nat) if has
+                                else np.zeros(len(atom_idx), bool))
         return g
 
     def _build(self, g: Dict) -> Dict:
@@ -374,6 +426,9 @@ class ArrayStore:
         }
         if "weight" in g:
             out["weight"] = t(np.asarray(g["weight"], dtype=np_dt))
+        if "magmoms" in g:
+            out.update(magmoms=t(np.asarray(g["magmoms"], dtype=np_dt)),
+                       mforces=t(np.asarray(g["mforces"], dtype=np_dt)), mforce_mask=t(g["mforce_mask"]))
         if "energy_mask" in g:                    # missing labels (or an ArrayMix set's)
             for k in ("energy_mask", "virial_mask", "force_mask"):
                 out[k] = t(g[k])

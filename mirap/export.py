@@ -293,6 +293,9 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
         raise NotImplementedError(
             "mirap.export: MIRAP-X (xnet) has no LAMMPS file format; run it through the "
             "ASE calculators")
+    if model.spin is not None:
+        raise NotImplementedError("mirap.export: pair_style mirap/kk has no magnetic moments yet (a model "
+                                  "with spin); run it through MIRAPCalculator")
     from .envelope import limits
     why = limits(model)
     if why:
