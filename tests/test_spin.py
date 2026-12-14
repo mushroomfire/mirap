@@ -23,6 +23,7 @@ BASE = dict(type_names=TYPES, cutoff_radial=4.5, cutoff_angular=4.0, widths=[8, 
 VARIANTS = {
     "default": dict(spin={}),
     "scalars": dict(spin=dict(widths=[3], quadrupole=0)),
+    "cutoff": dict(spin=dict(cutoff=3.2)),
     "experts_mp": dict(spin=dict(widths=[4, 2]), mole_experts=2,
                        mp=dict(channels=4, l_max=1, widths=[4, 2], probe_ranks=[2])),
 }
@@ -231,11 +232,27 @@ def test_training_learns_the_magnetic_energy(tmp_path):
         MIRAPMDCalculator(path)
 
 
+def test_the_moments_beyond_the_spin_cutoff_do_not_count():
+    """Two atoms at 3.5 Å: their moments do not see each other with a spin cutoff of 3.2 Å, the atoms do."""
+    fr = {"natoms": 2, "species": ["Fe", "Ni"], "positions": np.array([[0.0, 0, 0], [3.5, 0, 0]]),
+          "cell": 12.0 * np.eye(3), "magmoms": np.array([[0.0, 0, 2.0], [0.0, 0, 1.5]])}
+    turned = {**fr, "magmoms": np.array([[0.0, 0, 2.0], [1.5, 0, 0]])}
+    moved = {**fr, "positions": np.array([[0.0, 0, 0], [3.4, 0, 0]])}
+    for cut, seen in ((3.2, False), (None, True)):
+        torch.manual_seed(1)
+        model = MIRAPModel(MIRAPConfig(**BASE, spin=dict(cutoff=cut)), dtype=F64)
+        with torch.no_grad():
+            model.w_out.normal_(0, 1)
+        e = [float(EFV(model)(build_store([f], model.cfg, torch.device("cpu"), F64).collate([0]), create_graph=False)[0].detach().sum())
+             for f in (fr, turned, moved)]
+        assert (abs(e[1] - e[0]) > 1e-8) == seen and abs(e[2] - e[0]) > 1e-8
+
+
 def test_the_spin_section_is_checked():
     for spin, match in (({"width": [2]}, "unknown spin keys"), ({"widths": [2, 2, 2, 2, 2]}, "degrees up to 4"),
                         ({"widths": [4, 2, 3]}, "W_l <= W_1"), ({"quadrupole": -1}, "numbers of channels")):
         with pytest.raises(ValueError, match=match):
             MIRAPModel(MIRAPConfig.from_dict({**BASE, "spin": spin}))
     model = MIRAPModel(MIRAPConfig.from_dict({**BASE, "spin": True}))
-    assert model.cfg.spin == {"widths": [8, 4, 3], "quadrupole": 2, "geometry": 4}
+    assert model.cfg.spin == {"widths": [8, 4, 3], "quadrupole": 2, "geometry": 4, "cutoff": None}
     assert model.dim == model.dim_geometry + model.spin.dim()

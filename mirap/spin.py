@@ -35,7 +35,7 @@ zero and the model is one of the geometry only.
 
 import dataclasses
 import math
-from typing import Dict, List, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import torch
 from torch import nn
@@ -52,6 +52,11 @@ class SpinConfig:
     quadrupole: int = 2                       # channels of Q (0: without)
     # leading channels of the geometric moments A^l the b^l are contracted with
     geometry: int = 4
+    # the moments of the neighbours within this distance only (Å; None: the
+    # model's cutoffs). Small cells do not tell a far neighbour from the
+    # periodic image of a near one: shorter than the distance at which the
+    # images of the training cells begin
+    cutoff: Optional[float] = None
 
     @classmethod
     def from_dict(cls, d: Dict) -> "SpinConfig":
@@ -71,6 +76,8 @@ class SpinConfig:
             raise ValueError("spin: the degrees above 0 share their radial functions: W_l <= W_1")
         if self.quadrupole < 0 or self.geometry < 0:
             raise ValueError("spin: quadrupole and geometry are numbers of channels (0: none)")
+        if self.cutoff is not None and not self.cutoff > 0:
+            raise ValueError("spin: cutoff is a distance in Å (or left out: the model's cutoffs)")
 
 
 def quadratic(m: torch.Tensor) -> torch.Tensor:
@@ -99,6 +106,14 @@ class SpinMoments(nn.Module):
             self.register_buffer(f"col_{l}", col, persistent=False)
             self.register_buffer(f"scale_{l}", torch.where(row == col, 1.0, _SQ2).to(dtype),
                                  persistent=False)
+
+    def within(self, rc):
+        """The cutoff of the spin moments on a pair list of cutoff ``rc`` (a
+        float or per pair)."""
+        c = self.sc.cutoff
+        if c is None:
+            return rc
+        return torch.clamp(rc, max=c) if torch.is_tensor(rc) else min(rc, c)
 
     @property
     def radial_channels(self) -> int:

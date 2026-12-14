@@ -74,7 +74,10 @@ preset = "M"
 # spin–orbit coupling). Local models only. The keys of the table: `widths` `[8, 4, 3]`, the channels
 # of the moments of the neighbours per degree l; `quadrupole` `2`, the channels of the second-order
 # term (0: none); `geometry` `4`, the geometric channels that the angular ones are contracted with.
-# unset: without moments. Unset by default; e.g.:
+# `cutoff` unset, the moments of the neighbours within this distance only (Å; unset: the model's
+# cutoffs): small cells do not tell a far neighbour from the periodic image of a near one, so it
+# should end where the images of the training cells begin. unset: without moments. Unset by default;
+# e.g.:
 # spin = true
 
 

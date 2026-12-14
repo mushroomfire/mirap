@@ -157,7 +157,8 @@ def model_lines(model, n_muon: int, n_adam: int, frozen: int) -> list:
     if model.spin is not None:
         sc = model.spin.sc
         out.append(f"        spin: magnetic moments as an input · channels {list(sc.widths)} (l 0–{model.spin.l_max})"
-                   f" · quadrupole {sc.quadrupole} · {model.spin.dim()} of the D features")
+                   f" · quadrupole {sc.quadrupole}" + (f" · within {sc.cutoff:g} Å" if sc.cutoff else "")
+                   + f" · {model.spin.dim()} of the D features")
     if model.mp is not None:
         layers = model.mp_stack
         out.append(f"        {len(layers)} message layer" + ("s" if len(layers) > 1 else "")

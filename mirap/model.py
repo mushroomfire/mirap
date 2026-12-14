@@ -539,6 +539,9 @@ class MIRAPModel(nn.Module):
         if self.spin is not None:
             if spins is None:
                 raise ValueError("a model with spin needs the magnetic moments of the atoms (magmoms)")
+            if self.spin.sc.cutoff is not None:
+                rc, rca = self.spin.within(rc), self.spin.within(rca)
+                chi, chia = envelope(r, rc), envelope(ra, rca)
             # (index_select: eager autograd sums the gradient with index_add)
             sp = self.spin.pair_terms(
                 self._radial("spr", r, rc, chi, types[pj_rad]), spins.index_select(0, pj_rad),
