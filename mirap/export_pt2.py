@@ -344,9 +344,10 @@ def export(model: MIRAPModel, path: str, composition=None, device="cuda", dtype=
     configs = {"aot_inductor.metadata": mdapy_metadata(m, dtype) if mdapy else metadata(m, dtype, width)}
     if m.xnet is not None:              # see mirap.common.compiled_autograd.inductor_options
         configs["inplace_buffers"] = False
-    if str(device) == "cpu":
-        # Inductor's vectorised C++ for this graph does not compile (torch 2.11, clang, float64)
-        configs["cpp.simdlen"] = 1
+    # Inductor's vectorised C++ for this graph does not compile (torch 2.11, clang, float64), and
+    # older compilers do not know the -march of newer processors (gcc 11, Grace); the C++ of a GPU
+    # package is its wrapper alone
+    configs["cpp.simdlen"] = 1
     configs.update(inductor_configs or {})
     return torch._inductor.aoti_compile_and_package(ep, package_path=path, inductor_configs=configs)
 
