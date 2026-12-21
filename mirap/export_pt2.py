@@ -348,6 +348,8 @@ def export(model: MIRAPModel, path: str, composition=None, device="cuda", dtype=
     # older compilers do not know the -march of newer processors (gcc 11, Grace); the C++ of a GPU
     # package is its wrapper alone
     configs["cpp.simdlen"] = 1
+    # the threads of the run (torch.set_num_threads), not a number fixed at compile
+    configs["cpp.dynamic_threads"] = True
     configs.update(inductor_configs or {})
     return torch._inductor.aoti_compile_and_package(ep, package_path=path, inductor_configs=configs)
 
