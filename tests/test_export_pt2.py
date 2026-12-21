@@ -115,3 +115,108 @@ def test_cpu_package_equals_the_model(frames, tmp_path, case):
     assert float(meta["cutoff_x"]) == (model.xnet.rc if model.x_subset else 0.0)
     assert (int(meta["exchange_width"]) > 0) == (case != "local_zbl")
     _check(runner, model, store, frames)
+
+
+# ---------------------------------------------------------------------------
+# the package of MDAPY's Torch calculator: every pair within the largest
+# cutoff in both lists, the gradient of the sum of all the energies
+
+def _mdapy_inputs(model, frame, species):
+    """(rij, i, j, types[, magmoms]) of a periodic frame: every pair within
+    the largest cutoff, both ways, with the images of the cell."""
+    from mirap.calculator import search_pairs
+
+    pos = torch.as_tensor(frame["positions"], dtype=F64)
+    cell = torch.as_tensor(frame["cell"], dtype=F64)
+    rc = max(model.rc_radial, model.rc_angular)
+    pi, pj, sh, wrap, _ = search_pairs(pos, cell.unsqueeze(0), torch.tensor([len(pos)]), rc)
+    rij = pos[pj] - pos[pi] + (sh - wrap[pj] + wrap[pi]) @ cell
+    keep = torch.nonzero(rij.norm(dim=1) < rc).squeeze(1)
+    types = torch.tensor([species.index(s) for s in frame["species"]])
+    args = [rij[keep], pi[keep], pj[keep], types]
+    if model.spin is not None:
+        args.append(torch.as_tensor(frame["magmoms"], dtype=F64))
+    return args
+
+
+def _mdapy_check(run, model, store, frames, species):
+    for k, frame in enumerate(frames):
+        out = run(*_mdapy_inputs(model, frame, species))
+        args = _mdapy_inputs(model, frame, species)
+        f = torch.zeros(len(args[3]), 3, dtype=F64).index_add(0, args[1], out[1]).index_add(0, args[2], -out[1])
+        batch = store.collate([k])
+        if model.spin is None:
+            e_ref, f_ref = _reference(model, batch)
+        else:
+            from mirap.train import EFV
+            e_ref, f_ref, _, m_ref = (x.detach() for x in EFV(model)(batch, create_graph=False))
+            torch.testing.assert_close(-out[2], m_ref, atol=1e-11, rtol=1e-11)
+        torch.testing.assert_close(out[0], e_ref, atol=1e-12, rtol=1e-12)
+        torch.testing.assert_close(f, f_ref, atol=1e-11, rtol=1e-11)
+
+
+def _spin_model(variant):
+    from test_spin import TYPES as SPIN_TYPES
+    from test_spin import VARIANTS as SPIN_VARIANTS
+    from test_spin import frame, setup
+
+    frames = [frame(s, labels=False) for s in range(3)]
+    model, store = setup(frames, **SPIN_VARIANTS[variant])
+    return model, store, frames, SPIN_TYPES
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_mdapy_function_equals_the_model(frames, case):
+    model, store = _model(frames, **VARIANTS[case])
+    fn = export_pt2.mdapy_function(export_pt2.prepare(model, None, F64, "cpu"))
+
+    def run(*args):
+        with torch.enable_grad():
+            return fn(*args)
+    _mdapy_check(run, model, store, frames, TYPES)
+    reach = max(model.rc_radial, model.rc_angular)
+    reach += (len(model.xnet.layers) * model.xnet.rc if model.xnet is not None
+              else sum(layer.rc for layer in model.mp_stack))
+    assert export_pt2.mdapy_reach(model) == reach and (case == "local_zbl") == (reach == 5.0)
+
+
+@pytest.mark.parametrize("variant", ["default", "cutoff"])
+def test_mdapy_function_gives_the_magnetic_forces(variant):
+    """A model with spin: the moments an input, the derivative of the energy
+    with them an output; the moments beyond a spin cutoff count nothing
+    with every pair in the lists."""
+    model, store, frames, species = _spin_model(variant)
+    fn = export_pt2.mdapy_function(export_pt2.prepare(model, None, F64, "cpu"))
+
+    def run(*args):
+        with torch.enable_grad():
+            return fn(*args)
+    _mdapy_check(run, model, store, frames, species)
+    assert export_pt2.mdapy_metadata(model, F64)["magnetic"] == "1"
+
+
+def test_a_model_with_spin_has_no_package_of_lammps(tmp_path):
+    model, *_ = _spin_model("default")
+    with pytest.raises(NotImplementedError, match="MDAPY only"):
+        export_pt2.export(model, str(tmp_path / "x.pt2"), device="cpu", dtype=F64)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("case", ["mp1", "spin"])
+def test_cpu_package_of_mdapy_equals_the_model(frames, tmp_path, case):
+    """The package of MDAPY's Torch (float64, dynamic numbers of atoms and
+    pairs): its metadata, and the model's energies, forces and magnetic
+    forces on frames of other sizes than the sample."""
+    if case == "spin":
+        model, store, frames, species = _spin_model("cutoff")
+    else:
+        model, store = _model(frames, **VARIANTS[case])
+        species = TYPES
+    path = export_pt2.export(model, str(tmp_path / f"{case}.pt2"), device="cpu", dtype=F64, mdapy=True)
+    runner = torch._inductor.aoti_load_package(path)
+    meta = runner.get_metadata()
+    assert meta["elements"] == " ".join(species) and meta["dtype"] == "float64"
+    assert float(meta["cutoff"]) == max(model.rc_radial, model.rc_angular)
+    assert float(meta["reach"]) == export_pt2.mdapy_reach(model)
+    assert meta["magnetic"] == ("1" if case == "spin" else "0")
+    _mdapy_check(runner, model, store, frames, species)
