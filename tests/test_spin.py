@@ -140,10 +140,14 @@ def test_the_traced_force_graph_gives_the_magnetic_forces():
         np.testing.assert_allclose(a.detach().numpy(), b.detach().numpy(), atol=1e-11)
 
 
-def test_a_model_without_spin_becomes_the_start_of_one_with_spin():
+MP = dict(channels=4, l_max=1, widths=[4, 2], probe_ranks=[2])
+
+
+@pytest.mark.parametrize("mp", [None, MP, dict(MP, layers=[{}, {}])], ids=["local", "mp", "mp2"])
+def test_a_model_without_spin_becomes_the_start_of_one_with_spin(mp):
     frames = [frame(s) for s in range(4)]
-    plain, _ = setup(frames, mole_experts=2)
-    model, store = setup(frames, seed=5, mole_experts=2, spin={})
+    plain, _ = setup(frames, mole_experts=2, mp=mp)
+    model, store = setup(frames, seed=5, mole_experts=2, mp=mp, spin={})
     load_without_spin(model, plain.state_dict(), [store.collate([0, 1, 2, 3])])
     fr = frame(11)
     ref, out = efv_of(plain, fr), efv_of(model, fr)

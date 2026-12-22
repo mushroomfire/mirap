@@ -853,8 +853,6 @@ def init_checkpoint(path: str, cfg: Optional[MIRAPConfig], what: str = "init_fro
         a, b = (dataclasses.asdict(resolve_config(c)) for c in (cfg, ck_cfg))
         diff = sorted(k for k in a if a[k] != b[k])
         if diff == ["spin"] and ck_cfg.spin is None and what == "init_from":
-            if ck_cfg.mp is not None:
-                raise ValueError("init_from: spin added to a model with message layers is not supported")
             return dataclasses.replace(ck_cfg, spin=a["spin"]), ck
         if diff:
             raise ValueError(f"{what} {path}: the model section differs from the "
@@ -865,9 +863,10 @@ def init_checkpoint(path: str, cfg: Optional[MIRAPConfig], what: str = "init_fro
 @torch.no_grad()
 def load_without_spin(model: MIRAPModel, sd: Dict, batches):
     """The weights ``sd`` of a model without spin into ``model``, the same
-    architecture with spin: the fitting net's weights of the spin features
-    are zero, so the energy is the loaded model's whatever the moments, and
-    the features' scaling comes from ``batches``."""
+    architecture with spin: the weights of the spin features, in the fitting
+    net and in the message layers, are zero, so the energy is the loaded
+    model's whatever the moments, and the features' scaling comes from
+    ``batches``."""
     D, D0 = model.dim, model.dim_geometry
     model.calibrate(batches)
     new = model.state_dict()
@@ -875,14 +874,15 @@ def load_without_spin(model: MIRAPModel, sd: Dict, batches):
         if new[k].shape == v.shape:
             new[k].copy_(v)
             continue
-        new[k].zero_() if k in ("w_hidden.0", "lin_w") else None
         if k in ("q_mean", "q_inv_std"):
             new[k][:D0] = v
-        elif k == "lin_w":                            # (T, D)
-            new[k][:, :D0] = v
-        elif k == "w_hidden.0":                       # (D + E, H) or (K, D + E, H)
-            new[k][..., :D0, :] = v[..., :D0, :]
-            new[k][..., D:, :] = v[..., D0:, :]
+        elif k == "lin_w" or k == "w_hidden.0" or k.endswith(".w_h1"):
+            # inputs: the descriptor (D), then the message features and the
+            # type embedding. lin_w (T, inputs), the others (..., inputs, H)
+            a, b = (new[k], v) if k == "lin_w" else (new[k].mT, v.mT)
+            a.zero_()
+            a[..., :D0] = b[..., :D0]
+            a[..., D:] = b[..., D0:]
         else:
             raise ValueError(f"{k}: {tuple(v.shape)} in the checkpoint, {tuple(new[k].shape)} in the model")
 
