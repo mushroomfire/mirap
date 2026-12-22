@@ -107,7 +107,7 @@ class SpinMoments(nn.Module):
             row, col = torch.triu_indices(w, w)
             self.register_buffer(f"row_{l}", row, persistent=False)
             self.register_buffer(f"col_{l}", col, persistent=False)
-            self.register_buffer(f"scale_{l}", torch.where(row == col, 1.0, _SQ2).to(dtype),
+            self.register_buffer(f"scale_{l}", torch.where(row == col, 1.0, torch.tensor(_SQ2, dtype=torch.float64)).to(dtype),
                                  persistent=False)
 
     def within(self, rc):
