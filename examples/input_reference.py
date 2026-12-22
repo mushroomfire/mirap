@@ -96,7 +96,7 @@ def clean(t):
     t = t.replace("`null`", "unset")
     for a, b in (("$", ""), ("\\le", "<="), ("\\ge", ">="), ("\\dots", "..."), ("\\sqrt", "sqrt"),
                  ("\\sum", "sum"), ("\\chi", "chi"), ("\\,", " "), ("\\tanh", "tanh"),
-                 ("\\kappa", "kappa"), ("\\leftarrow", "<-")):
+                 ("\\kappa", "kappa"), ("\\leftarrow", "<-"), ("\\partial ", "d"), ("\\partial", "d")):
         t = t.replace(a, b)
     return t.strip()
 

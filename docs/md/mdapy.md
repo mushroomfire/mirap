@@ -152,6 +152,9 @@ result = potential.compute(iron, ("energy", "forces", "virial", "mforces"))
 result.mforces   # (N, 3) -dE/dm, eV/μB
 ```
 
+A package is tied to the kind of machine that compiled it: make it on the GPU and
+the type of processor that will run it.
+
 The moments, directions and sizes, move in MDAPY's
 [spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
 This needs PyTorch and MDAPY 2.4.0a2 or newer (`pip install "mdapy==2.4.0a2"`, on
