@@ -154,7 +154,8 @@ result.mforces   # (N, 3) -dE/dm, eV/μB
 
 The moments, directions and sizes, move in MDAPY's
 [spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
-This needs PyTorch and an MDAPY newer than 2.4.0a1. `pair_style mirap/kk` and the
+This needs PyTorch and MDAPY 2.4.0a2 or newer (`pip install "mdapy==2.4.0a2"`, on
+GPUs `"mdapy[cuda12]==2.4.0a2"`: a pre-release). `pair_style mirap/kk` and the
 calculator `MIRAP` do not run these models.
 
 ## Which engine
