@@ -466,7 +466,7 @@ def _worker(mode, done_path):
     for s, batch in enumerate(iterate_steps(store, local)):
         model.zero_grad(set_to_none=True)
         counts = (label_counts(batch, f64) if batch is not None
-                  else torch.zeros(3, dtype=f64))
+                  else torch.zeros(4, dtype=f64))
         comm.sum_(counts)
         lval = torch.zeros((), dtype=f64)
         if batch is not None:
