@@ -99,6 +99,9 @@ class SpinMoments(nn.Module):
         self.widths = list(sc.widths)
         self.l_max = len(self.widths) - 1
         self.wq = sc.quadrupole
+        # the largest |m| of every element in the training data (kept in the checkpoint), or
+        # None: not known
+        self.range: Optional[List[float]] = None
         self.geometry = [0] + [min(sc.geometry, widths[l]) for l in range(1, self.l_max + 1)]
         for l, w in enumerate(self.widths):
             row, col = torch.triu_indices(w, w)

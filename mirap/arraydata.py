@@ -526,6 +526,15 @@ class ArrayStore:
             th.join(timeout=5.0)
 
     # -- statistics for initialisation --------------------------------------
+    def spin_range(self, chunk: int = 4096) -> List[float]:
+        """The largest magnetic moment |m| (Bohr magneton) of every element of the model in
+        the frames of the store; 0 for an element without a moment (or without atoms)."""
+        top = np.zeros(self.T)
+        for s in range(0, self.n, chunk):
+            g = self._gather(self.frames[s:s + chunk])
+            np.maximum.at(top, g["types"], np.linalg.norm(np.asarray(g["magmoms"], dtype=np.float64), axis=1))
+        return [float(x) for x in top]
+
     def composition_energy(self, max_frames: int = 1_000_000, seed: int = 0):
         """(counts (M, T), energies (M,)) for the per-element reference-energy
         least squares, on at most ``max_frames`` frames."""
@@ -612,6 +621,9 @@ class ArrayMix(ArrayStore):
         self.T, self.device, self.dtype, self._pin = p0.T, p0.device, p0.dtype, p0._pin
         self.rc_r, self.rc_a = p0.rc_r, p0.rc_a
         self.rc_r_tab, self.rc_a_tab = p0.rc_r_tab, p0.rc_a_tab
+
+    def spin_range(self, chunk: int = 4096) -> List[float]:
+        return [max(m) for m in zip(*(p.spin_range(chunk) for p in self.parts))]
 
     def batch_lists(self, batch_atoms: int = 0, batch_size: int = 0,
                     rng: Optional[np.random.Generator] = None,

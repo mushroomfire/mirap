@@ -13,7 +13,8 @@ from mirap.arraydata import ArrayStore, write_xyz_frames
 from mirap.common.data import read_xyz
 from mirap.model import MIRAPConfig, MIRAPModel
 from mirap.predict import predict
-from mirap.train import EFV, TrainConfig, build_store, evaluate, load_model, load_without_spin, train
+from mirap.train import (EFV, TrainConfig, build_store, checkpoint, evaluate, load_model, load_without_spin,
+                         train, trained_spin_range)
 from runlog import final_errors
 
 F64 = torch.float64
@@ -217,6 +218,14 @@ def test_training_learns_the_magnetic_energy(tmp_path):
     assert f"E {err['plain']['E_mae']:.2f} meV/atom" in start
     assert any("no magnetic moments yet" in s for s in logs["spin"])
 
+    # the largest moments of the training data stay with the model
+    seen = [0.0, 0.0]
+    for f in read_xyz(str(tmp_path / "tr.xyz")):
+        for sp, m in zip(f["species"], np.linalg.norm(f["magmoms"], axis=1)):
+            seen[TYPES.index(sp)] = max(seen[TYPES.index(sp)], m)
+    for name in ("spin", "tuned"):
+        np.testing.assert_allclose(load_model(tmp_path / name / "mirap_final.pt").spin.range, seen, rtol=1e-6)
+
     # the final model: its prediction file and the ASE calculator give the same magnetic forces
     path = str(tmp_path / "spin" / "mirap_final.pt")
     e = predict(path, str(tmp_path / "va.xyz"), str(tmp_path), dtype="float64", device="cpu", log=lambda *_: None)
@@ -260,3 +269,20 @@ def test_the_spin_section_is_checked():
     model = MIRAPModel(MIRAPConfig.from_dict({**BASE, "spin": True}))
     assert model.cfg.spin == {"widths": [8, 4, 3], "quadrupole": 2, "geometry": 4, "cutoff": None}
     assert model.dim == model.dim_geometry + model.spin.dim()
+
+
+def test_the_trained_range_of_the_moments_covers_the_data_of_the_loaded_model(tmp_path):
+    frames = [frame(s) for s in range(3)]
+    for f in frames:
+        f["magmoms"] = np.where(np.array(f["species"])[:, None] == "Ni", 0.0, f["magmoms"])
+    model, _ = setup(frames, spin={})
+    write_xyz_frames(frames, str(tmp_path / "a"), TYPES)
+    store = ArrayStore(str(tmp_path / "a"), "cpu", F64, model.cfg)
+    fe = max(np.linalg.norm(f["magmoms"], axis=1).max() for f in frames)
+    np.testing.assert_allclose(store.spin_range(chunk=2), [fe, 0.0], rtol=1e-6)
+    ck = checkpoint(model)
+    assert trained_spin_range(store, None, None) == store.spin_range()
+    assert trained_spin_range(store, None, ck) is None                       # not known
+    assert trained_spin_range(store, None, {**ck, "spin_range": [0.5, 1.5]}) == [store.spin_range()[0], 1.5]
+    assert trained_spin_range(store, {"spin_range": [9.0, 9.0]}, None) == [9.0, 9.0]
+    assert trained_spin_range(store, None, checkpoint(setup(frames)[0])) == store.spin_range()

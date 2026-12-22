@@ -759,8 +759,10 @@ def resolve_device(name: str) -> torch.device:
 def checkpoint(model: MIRAPModel, meta: Optional[Dict] = None) -> Dict:
     """``config`` (resolved), ``state_dict`` and ``meta``: the provenance
     (mirap version and commit, torch, date) and ``meta``'s entries (epoch,
-    score, errors, ...)."""
+    score, errors, ...); with spin also ``spin_range``, the largest moment of
+    every element in the training data."""
     return {"config": dataclasses.asdict(model.cfg), "state_dict": model.state_dict(),
+            **({} if model.spin is None else {"spin_range": model.spin.range}),
             "meta": {**report.run_meta(), **(meta or {})}}
 
 
@@ -810,6 +812,8 @@ def load_model(path, device="cpu", dtype=torch.float32) -> MIRAPModel:
     ck = torch.load(path, map_location=device, weights_only=False)
     model = MIRAPModel(MIRAPConfig.from_dict(ck["config"]), dtype=dtype).to(device)
     model.load_state_dict(ck["state_dict"])
+    if model.spin is not None:
+        model.spin.range = ck.get("spin_range")
     ensure_triton_runtime(device)
     if model.xnet is not None and torch.device(device).type == "cuda":
         # the fused edge operations (second derivatives kept exact): the plain
@@ -858,6 +862,20 @@ def init_checkpoint(path: str, cfg: Optional[MIRAPConfig], what: str = "init_fro
             raise ValueError(f"{what} {path}: the model section differs from the "
                              f"checkpoint's config in {diff}; omit the model section")
     return ck_cfg, ck
+
+
+def trained_spin_range(store, state: Optional[Dict], ck: Optional[Dict]) -> Optional[List[float]]:
+    """The largest moment of every element that a run's model has seen: that of
+    the training data, with the data of the checkpoint it starts from (``ck``)
+    or that of the run it resumes (``state``). None: a model with spin whose
+    checkpoint does not tell."""
+    if state is not None and "spin_range" in state:
+        return state["spin_range"]
+    new = store.spin_range()
+    if ck is None or MIRAPConfig.from_dict(ck["config"]).spin is None:
+        return new
+    old = ck.get("spin_range")
+    return None if old is None else [max(a, b) for a, b in zip(old, new)]
 
 
 @torch.no_grad()
@@ -1245,6 +1263,11 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     model = MIRAPModel(cfg, dtype=dtype).to(device)
     if model.xnet is not None:
         model.xnet.fused(tc.fused and device.type == "cuda", hessian=False)
+    if model.spin is not None:
+        model.spin.range = trained_spin_range(store, state, ck)
+        if model.spin.range is not None:
+            log("spin    largest moments of the training data (μB): "
+                + " ".join(f"{n} {m:.2f}" for n, m in zip(cfg.type_names, model.spin.range)))
     if state is not None:
         model.load_state_dict(state["state_dict"])
         log(f"resume  {state_path} after epoch {state['epoch']} of {tc.epochs} "
