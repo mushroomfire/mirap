@@ -859,6 +859,9 @@ def write_lammps_model(final_path: str, out_dir: str) -> Tuple[str, List[str]]:
         from .lammps_mliap import MIRAPLammps
         torch.save(MIRAPLammps(model, dtype=torch.float32), os.path.join(out_dir, MLIAP_FILE))
         return MLIAP_FILE, []
+    if model.spin is not None:
+        raise NotImplementedError("pair_style mirap/kk has no magnetic moments; mirap export_pt2 --mdapy "
+                                  "writes the package for MDAPY")
     from .envelope import check
     from .export import export_mirap
     export_mirap(model, os.path.join(out_dir, LAMMPS_FILE), None)

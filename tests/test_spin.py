@@ -12,8 +12,10 @@ import pytest
 import torch
 
 from mirap.arraydata import ArrayStore, write_xyz_frames
+from mirap.common import ops
 from mirap.common.data import read_xyz
-from mirap.model import MIRAPConfig, MIRAPModel
+from mirap.export import energy_from_file, export_mirap, read_mirap, select_elements
+from mirap.model import MIRAPConfig, MIRAPModel, geometry_args
 from mirap.predict import predict
 from mirap.train import (EFV, TrainConfig, build_store, checkpoint, evaluate, load_model, load_without_spin,
                          train, trained_spin_range)
@@ -222,7 +224,7 @@ def test_training_learns_the_magnetic_energy(tmp_path):
     assert (spin["lammps_error"] is None) == ("mirap.txt" in spin["files"])
     start = next(s for s in logs["tuned"] if s.startswith("start"))
     assert f"E {err['plain']['E_mae']:.2f} meV/atom" in start
-    assert any("no magnetic moments yet" in s for s in logs["spin"])
+    assert any("mirap/kk has no magnetic moments" in s for s in logs["spin"])
 
     # the largest moments of the training data stay with the model
     seen = [0.0, 0.0]
@@ -292,3 +294,58 @@ def test_the_trained_range_of_the_moments_covers_the_data_of_the_loaded_model(tm
     assert trained_spin_range(store, None, {**ck, "spin_range": [0.5, 1.5]}) == [store.spin_range()[0], 1.5]
     assert trained_spin_range(store, {"spin_range": [9.0, 9.0]}, None) == [9.0, 9.0]
     assert trained_spin_range(store, None, checkpoint(setup(frames)[0])) == store.spin_range()
+
+EXPORTS = {**VARIANTS,
+           "no_quadrupole": dict(spin=dict(widths=[3, 2, 2], quadrupole=0, geometry=0)),
+           "cutoffs_per_type": dict(spin=dict(cutoff=3.7), cutoff_radial_per_type=[4.5, 4.1],
+                                    cutoff_angular_per_type=[4.0, 3.4]),
+           "takeover": dict(spin={}, zbl=2.2, zbl_typewise_factor=0.7, zbl_takeover=[0.8, 1.0])}
+
+
+@pytest.mark.parametrize("variant", list(EXPORTS))
+def test_the_text_file_gives_the_energies_and_both_kinds_of_forces(variant, tmp_path):
+    model, store = setup([frame(s) for s in range(3)], **EXPORTS[variant])
+    batch = store.collate([0])
+    _, f_ref, _, g_ref = EFV(model)(batch, create_graph=False)
+    geom = geometry_args(batch)
+    export_mirap(model, str(tmp_path / "m.txt"))
+    export_mirap(model, str(tmp_path / "swapped.txt"), elements=TYPES[::-1])
+    assert (tmp_path / "m.txt").read_text().startswith("mirap 5\n")
+    full = read_mirap(str(tmp_path / "m.txt"))
+    for m, types in ((full, geom[6]), (read_mirap(str(tmp_path / "swapped.txt")), 1 - geom[6]),
+                     (select_elements(full, TYPES[::-1]), 1 - geom[6])):
+        rr, ra, mom = (x.detach().clone().requires_grad_(True) for x in (geom[0], geom[1], batch["magmoms"]))
+        ei = energy_from_file(m, rr, ra, *geom[2:6], types, spins=mom)
+        gr, ga, gm = torch.autograd.grad(ei.sum(), [rr, ra, mom])
+        f, _ = ops.accumulate_forces_virial(ei.shape[0], geom[2], geom[3], rr, gr, geom[4], geom[5], ra, ga,
+                                            F64, rr.device)
+        torch.testing.assert_close(ei.sum(), EFV(model)(batch, create_graph=False)[0].sum().detach(),
+                                   atol=1e-11, rtol=1e-12)
+        torch.testing.assert_close(f, f_ref.detach(), atol=1e-11, rtol=1e-11)
+        torch.testing.assert_close(-gm, g_ref.detach(), atol=1e-11, rtol=1e-11)
+    with pytest.raises(ValueError, match="magnetic moments"):
+        energy_from_file(full, *geom)
+
+
+def test_the_text_file_keeps_the_trained_range_and_is_checked(tmp_path):
+    model, _ = setup([frame(0)], spin={})
+    path = tmp_path / "m.txt"
+    export_mirap(model, str(path))
+    assert "spin_range" not in path.read_text() and read_mirap(str(path))["spin"]["range"] is None
+    model.spin.range = [2.5, 0.0]
+    export_mirap(model, str(path))
+    text = path.read_text()
+    m = read_mirap(str(path))
+    assert m["spin"]["range"].tolist() == [2.5, 0.0]
+    assert select_elements(m, ["Ni"])["spin"]["range"].tolist() == [0.0]
+    np.testing.assert_array_equal(m["q_mean"], model.q_mean.numpy())           # 17 digits: exact
+    dim = m["spin"]["F"]
+    assert dim == model.spin.dim()
+    for old, new, what in [("spin 3 8 4 3", "spin 3 8 3 4", "W_l <= W_1"), ("spin_cutoff 4.5", "spin_cutoff 0.0", "cutoff"),
+                           ("spin_quadrupole 2", "spin_quadrupole -1", "negative"),
+                           (f"spin {dim}", f"spin {dim + 1}", "one 'spin F'"),
+                           ("spin_range 2", "spin_range -2", "spin_range"), ("spin 3 8 4 3", "spin 4 8 4 3 1", "degrees")]:
+        assert text.count(old) == 1
+        path.write_text(text.replace(old, new))
+        with pytest.raises(ValueError, match=what):
+            read_mirap(str(path))
