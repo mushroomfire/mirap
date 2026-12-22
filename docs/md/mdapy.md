@@ -14,13 +14,11 @@ local and message-passing architectures; X runs in
 ## Install
 
 ```bash
-pip install --pre "mdapy>=2.3.0rc1"           # CPUs
-pip install --pre "mdapy[cuda12]>=2.3.0rc1"   # NVIDIA GPUs (CUDA 12)
+pip install "mdapy>=2.3.0"           # CPUs
+pip install "mdapy[cuda12]>=2.3.0"   # NVIDIA GPUs (CUDA 12)
 ```
 
-MIRAP needs MDAPY 2.3.0rc1 or newer; until MDAPY 2.3.0 is released, `--pre` lets
-pip take the release candidate. MDAPY does not need mirap: it reads the model
-file only.
+MDAPY does not need mirap: it reads the model file only.
 
 ## The model
 
@@ -133,6 +131,32 @@ The input of the fitting net for each atom, as `mirap descriptor --level fit`
 ([Descriptors](../tutorials/active-learning.md#descriptors)). MDAPY's analyses of descriptors take
 them, e.g. to choose frames for training.
 
+## Models with magnetic moments
+
+A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) runs through
+MDAPY's `Torch` calculator, as a package that `mirap export_pt2` compiles:
+
+```bash
+mirap export_pt2 run/mirap_final.pt model.pt2 --mdapy --device cuda --dtype float32
+```
+
+```python
+import numpy as np
+from mdapy.build import build_crystal
+from mdapy.calculators import Torch
+
+potential = Torch("model.pt2")
+iron = build_crystal("bcc", 2.84, elements="Fe", repeat=8)
+iron = iron.with_columns(magmoms=np.tile([0.0, 0.0, 2.2], (len(iron), 1)))   # μB
+result = potential.compute(iron, ("energy", "forces", "virial", "mforces"))
+result.mforces   # (N, 3) -dE/dm, eV/μB
+```
+
+The moments, directions and sizes, move in MDAPY's
+[spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
+This needs PyTorch and an MDAPY newer than 2.4.0a1. `pair_style mirap/kk` and the
+calculator `MIRAP` do not run these models.
+
 ## Which engine
 
 | | `pair_style mirap/kk` | MDAPY `MIRAP` | ASE `MIRAPMDCalculator` |
@@ -140,7 +164,7 @@ them, e.g. to choose frames for training.
 | models | S, M, L, XL and own models (not X) | the same | all, X included |
 | hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, one GPU |
 | precision | float32 | mixed or double (GPU), double (CPU) | float32 (MD) or float64 |
-| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0rc1 or newer | mirap, PyTorch, ASE |
+| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0 or newer | mirap, PyTorch, ASE |
 
 MDAPY's documentation describes the calculator in full:
 [MIRAP in MDAPY](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/).
