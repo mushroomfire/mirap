@@ -385,6 +385,25 @@
   
 
       
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
+  
+
+      
     </ul>
   </div>
 </nav>
@@ -1494,6 +1513,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1762,7 +1808,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.</p>
 <tr>
 <td><code>mirap.txt</code></td>
 <td>at the end</td>
-<td>the trained model for LAMMPS <code>pair_style mirap/kk</code>: every element, the composition experts kept (<code>mirap export</code> writes the same file)</td>
+<td>the trained model for LAMMPS <code>pair_style mirap/kk</code>: every element, the composition experts kept (<code>mirap export</code> writes the same file). A model with magnetic moments: for <a href="../../md/mdapy/#models-with-magnetic-moments">MDAPY</a> only</td>
 </tr>
 <tr>
 <td><code>mirap_mliap.pt</code></td>
@@ -1841,11 +1887,11 @@ it is missing the run goes on or was killed.</p>
 </tr>
 <tr>
 <td><code>errors</code></td>
-<td>per set <code>E_mae</code>, <code>F_mae</code>, <code>S_mae</code>, <code>E_rmse</code>, <code>F_rmse</code>, <code>S_rmse</code> of the final model; <code>train</code> on the training sample; null where no frame has the label</td>
+<td>per set <code>E_mae</code>, <code>F_mae</code>, <code>S_mae</code>, <code>E_rmse</code>, <code>F_rmse</code>, <code>S_rmse</code> of the final model, with magnetic moments also <code>M_mae</code>, <code>M_rmse</code>; <code>train</code> on the training sample; null where no frame has the label</td>
 </tr>
 <tr>
 <td><code>units</code></td>
-<td>those of <code>E</code>, <code>F</code> and <code>S</code></td>
+<td>those of <code>E</code>, <code>F</code>, <code>S</code> and <code>M</code></td>
 </tr>
 <tr>
 <td><code>energy_references</code></td>
@@ -1886,6 +1932,10 @@ it is missing the run goes on or was killed.</p>
 <tr>
 <td><code>valid_E</code>, <code>valid_F</code>, <code>valid_S</code></td>
 <td>the same on the validation set; <code>nan</code> without one</td>
+</tr>
+<tr>
+<td><code>train_M</code>, <code>valid_M</code></td>
+<td>models with <code>spin</code> only: MAE of the magnetic forces (meV/μB)</td>
 </tr>
 <tr>
 <td><code>time_s</code></td>
@@ -1984,6 +2034,11 @@ a MoLE model, the composition and the expert weights <span class="arithmatex">\(
 <td><code>force</code></td>
 <td>(atoms, 6)</td>
 <td>forces (eV/Å): reference <code>x y z</code>, predicted <code>x y z</code></td>
+</tr>
+<tr>
+<td><code>mforce</code></td>
+<td>(atoms, 6)</td>
+<td>models with <code>spin</code> only: magnetic forces (eV/μB), in the same order</td>
 </tr>
 <tr>
 <td><code>stress</code></td>

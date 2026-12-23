@@ -383,6 +383,25 @@
   
 
       
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
+  
+
+      
     </ul>
   </div>
 </nav>
@@ -1402,6 +1421,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1488,9 +1534,11 @@ simulations of large systems on GPUs.</p>
 <li><strong>Training.</strong> Train on your own data, from a few thousand structures on one GPU to
   10⁸ structures on several GPUs; fine-tune a pretrained model; select new
   structures for DFT by active learning.</li>
-<li><strong>Molecular dynamics.</strong> <code>pair_style mirap/kk</code> for LAMMPS on NVIDIA and AMD GPUs,
-  one or many, and on CPUs; in Python, <a href="md/mdapy/">MDAPY</a> (CPUs and GPUs) and an
-  ASE calculator.</li>
+<li><strong>Molecular dynamics.</strong> <a href="md/mdapy/">MDAPY</a>, in Python, is the MD platform with the
+  most complete support: it runs every MIRAP model, X and models with magnetic moments
+  included, on CPUs and NVIDIA GPUs. For LAMMPS there is
+  <a href="md/lammps/"><code>pair_style mirap/kk</code></a>, on NVIDIA and AMD GPUs, one or many, and on
+  CPUs; for ASE a <a href="guide/prediction/#molecular-dynamics-with-ase">calculator</a>.</li>
 <li><strong>Pretrained models.</strong> Released with mirap: universal models for 89 elements in
   five sizes, from the fastest (S) to the most accurate (X), and models for organic
   molecules, ready to run or to fine-tune.</li>

@@ -385,6 +385,25 @@
   
 
       
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
+  
+
+      
     </ul>
   </div>
 </nav>
@@ -909,6 +928,17 @@
     <span class="md-ellipsis">
       
         Composition experts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#magnetic-moments-spin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Magnetic moments (spin)
       
     </span>
   </a>
@@ -1638,6 +1668,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1769,6 +1826,17 @@
     <span class="md-ellipsis">
       
         Composition experts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#magnetic-moments-spin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Magnetic moments (spin)
       
     </span>
   </a>
@@ -2380,7 +2448,8 @@ acts. The cap is 1.0 for up to 20 elements and 0.6 above (a universal set,
 where most pairs are rare); <code>zbl_takeover_cap</code> sets it. The log reports the
 windows (<code>takeover windows from the training pair distances ...</code>), and
 <code>input_full.toml</code> and the checkpoint hold them, so a resumed or fine-tuned
-run keeps them.</p>
+run keeps them. Of the released models, those trained on MPtrj and on SPICE have a
+takeover.</p>
 <h3 id="composition-experts">Composition experts<a class="headerlink" href="#composition-experts" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2408,6 +2477,23 @@ linear experts, weighted by a gate of the structure's element fractions.
 A MoLE model is exported for one composition, with the experts merged
 (<a href="../../reference/export/#models-with-composition-experts">Export</a>). The released tiers
 use <code>mole_experts = 8</code>.</p>
+<h3 id="magnetic-moments-spin">Magnetic moments (<code>spin</code>)<a class="headerlink" href="#magnetic-moments-spin" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spin</code></td>
+<td><code>null</code></td>
+<td><code>true</code> or a table: the atoms' magnetic moments (the column <code>magmoms</code> of the <a href="../training-data/#magnetic-moments">training data</a>) are an input of the model beside the positions, and the model gives the magnetic forces <span class="arithmatex">\(-\partial E/\partial\mathbf m_i\)</span>. The energy does not change when all moments are rotated or reversed together (no spin–orbit coupling). With or without message layers (<code>mp</code>) and experts, not with MIRAP-X. The keys of the table: <code>widths</code> <code>[8, 4, 3]</code>, the channels of the moments of the neighbours per degree <span class="arithmatex">\(l\)</span>; <code>quadrupole</code> <code>2</code>, the channels of the second-order term (0: none); <code>geometry</code> <code>4</code>, the geometric channels that the angular ones are contracted with. <code>cutoff</code> <code>null</code>, the moments of the neighbours within this distance only (Å; <code>null</code>: the model's cutoffs): small cells do not tell a far neighbour from the periodic image of a near one, so it should end where the images of the training cells begin. <code>null</code>: without moments.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="message-passing-mp">Message passing (<code>mp</code>)<a class="headerlink" href="#message-passing-mp" title="Permanent link">&para;</a></h3>
 <p><code>[model.mp]</code> adds message layers: each atom passes a feature vector
 <span class="arithmatex">\(\mathbf h\)</span> (<span class="arithmatex">\(k\)</span> = <code>channels</code> numbers) to its neighbours within the message
@@ -2779,6 +2865,11 @@ are split over the sets in proportion to their share of an epoch.</p>
 <td><code>lambda_v</code></td>
 <td><code>5.0</code></td>
 <td>Weight of the virial MAE per atom (six components).</td>
+</tr>
+<tr>
+<td><code>lambda_m</code></td>
+<td><code>20.0</code></td>
+<td>Models with <code>spin</code>: weight of the mean per-atom norm of the magnetic-force error (eV/μB).</td>
 </tr>
 <tr>
 <td><code>energy_loss</code></td>
