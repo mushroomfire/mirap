@@ -322,7 +322,7 @@ def build_neighbor_list_np(positions, cell, cutoff):
     S = shifts_cart.shape[0]
     zero_shift = np.all(shifts_int == 0, axis=1)
 
-    if N * N * S < 8_000_000:
+    if N * N * S < DENSE_CANDIDATES:
         disp = (positions[None, :, None, :] + shifts_cart[None, None, :, :]
                 - positions[:, None, None, :])
         dist = np.linalg.norm(disp, axis=-1)
@@ -332,25 +332,64 @@ def build_neighbor_list_np(positions, cell, cutoff):
         return (idx_i.astype(np.int64), idx_j.astype(np.int64),
                 disp[idx_i, idx_j, idx_s])
 
-    all_i, all_j, all_rij = [], [], []
-    for si in range(S):
-        shifted = positions + shifts_cart[si]
-        disp = shifted[None, :, :] - positions[:, None, :]
-        dist = np.linalg.norm(disp, axis=-1)
-        valid = (dist < cutoff) & (dist > 1e-10)
-        if zero_shift[si]:
-            np.fill_diagonal(valid, False)
-        ii, jj = np.where(valid)
-        if len(ii) > 0:
-            all_i.append(ii)
-            all_j.append(jj)
-            all_rij.append(disp[ii, jj])
-    if not all_i:
-        return (np.zeros(0, np.int64), np.zeros(0, np.int64),
-                np.zeros((0, 3), positions.dtype))
-    return (np.concatenate(all_i).astype(np.int64),
-            np.concatenate(all_j).astype(np.int64),
-            np.concatenate(all_rij))
+    i, j, s, rij = _binned_pairs(positions, shifts_cart, cutoff)
+    keep = ~((i == j) & zero_shift[s])
+    i, j, s, rij = i[keep], j[keep], s[keep], rij[keep]
+    # pairs in the order (i, j, image) up to 8e6 candidates, (image, i, j) beyond
+    order = np.argsort((i * N + j) * S + s if N * N * S < 8_000_000 else (s * N + i) * N + j)
+    return i[order], j[order], rij[order]
+
+
+DENSE_CANDIDATES = 500_000     # (atom, atom, image) triples up to which all are computed at once
+
+
+def _binned_pairs(positions, shifts, cutoff):
+    """(i, j, image, rij) of the pairs within ``cutoff``, unordered and with
+    those of an atom with itself left out only at distance zero: the images of
+    the atoms near the cell are sorted into cubic bins of half the cutoff, and
+    every atom is compared with those in the 5 x 5 x 5 bins around its own.
+    ``shifts`` (S, 3): the Cartesian image shifts."""
+    N, reach = len(positions), float(cutoff) * (1.0 + 1e-4)       # (rounding in float32)
+    lo, hi = positions.min(0).astype(np.float64), positions.max(0).astype(np.float64)
+    pj, ps, px = [], [], []
+    for s, shift in enumerate(shifts):
+        x = positions + shift
+        near = np.nonzero(((x > lo - reach) & (x < hi + reach)).all(1))[0]
+        pj.append(near)
+        ps.append(np.full(len(near), s, dtype=np.int64))
+        px.append(x[near])
+    gj, gs, gx = np.concatenate(pj), np.concatenate(ps), np.concatenate(px)
+    edge = 0.5 * reach
+    while True:                                                    # no more than a few bins per image in empty space
+        dims = np.floor((hi - lo) / edge).astype(np.int64) + 6
+        if dims.prod() <= max(8 * len(gj), 1000):
+            break
+        edge *= 1.25
+    origin = lo - 2.0 * edge
+
+    def bins(x):
+        b = np.floor((x - origin) / edge).astype(np.int64)
+        return (b[:, 0] * dims[1] + b[:, 1]) * dims[2] + b[:, 2]
+
+    ghost = bins(gx)
+    order = np.argsort(ghost, kind="stable")
+    gj, gs, gx = gj[order], gs[order], gx[order]
+    first = np.concatenate([[0], np.cumsum(np.bincount(ghost, minlength=int(dims.prod())))])
+    home, atoms = bins(positions), np.arange(N, dtype=np.int64)
+    out = []
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            row = home + (dx * dims[1] + dy) * dims[2]
+            start = first[row - 2]                                 # five bins along z are contiguous
+            count = first[row + 3] - start
+            i = np.repeat(atoms, count)
+            k = np.arange(len(i)) + np.repeat(start - (np.cumsum(count) - count), count)
+            rij = gx[k] - positions[i]
+            dist = np.linalg.norm(rij, axis=-1)
+            keep = np.nonzero((dist < cutoff) & (dist > 1e-10))[0]
+            k = k[keep]
+            out.append((i[keep], gj[k], gs[k], rij[keep]))
+    return tuple(np.concatenate(c) for c in zip(*out))
 
 
 def valid_split_indices(n_frames: int, valid_ratio: float, run_seed: int):
