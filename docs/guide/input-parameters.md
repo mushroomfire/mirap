@@ -239,7 +239,8 @@ acts. The cap is 1.0 for up to 20 elements and 0.6 above (a universal set,
 where most pairs are rare); `zbl_takeover_cap` sets it. The log reports the
 windows (`takeover windows from the training pair distances ...`), and
 `input_full.toml` and the checkpoint hold them, so a resumed or fine-tuned
-run keeps them.
+run keeps them. Of the released models, those trained on MPtrj and on SPICE have a
+takeover.
 
 ### Composition experts
 

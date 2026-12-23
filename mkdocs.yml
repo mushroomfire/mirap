@@ -102,6 +102,7 @@ nav:
       - Model file format: reference/model-file.md
       - The mirap/kk kernel: reference/kernel.md
       - Kernel switches: reference/kernel-switches.md
+  - Release notes: release-notes.md
 
 validation:
   omitted_files: warn

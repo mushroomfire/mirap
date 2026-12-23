@@ -1,15 +1,18 @@
 # MIRAP in MDAPY
 
-[MDAPY](https://github.com/mushroomfire/mdapy) runs MIRAP models in Python, on CPUs
-and on NVIDIA GPUs, with neither LAMMPS nor PyTorch. Its calculator
-`mdapy.calculators.MIRAP` reads the model file of `mirap/kk` (`mirap.txt`, plain or
-compressed) and feeds MDAPY's molecular dynamics, minimisation and property
+[MDAPY](https://github.com/mushroomfire/mdapy) runs every MIRAP model in Python, on CPUs
+and on NVIDIA GPUs, without LAMMPS, in its molecular dynamics, minimisation and property
 workflows: equations of state, elastic constants, phonons, defect energies,
-thermal conductivity and more.
+thermal conductivity and more. It has two calculators for them:
 
-It runs the tiers S, M, L and XL and the models you train with these or other
-local and message-passing architectures; X runs in
-[LAMMPS](mirap-x.md) or with [ASE](../guide/prediction.md#molecular-dynamics-with-ase).
+| | `MIRAP` | [`Torch`](#every-model-through-pytorch) |
+|---|---|---|
+| models | S, M, L, XL and the models you train with these or other local and message-passing architectures | all, X included |
+| reads | the model file of `mirap/kk` (`mirap.txt`, plain or compressed) | a package that `mirap export_pt2` compiles |
+| kernels | MDAPY's own, without PyTorch; the whole step on the GPU | the PyTorch model, compiled; the steps of the dynamics on the CPU |
+| MDAPY | 2.3.0 or newer | 2.4.0a2 or newer |
+
+Take `MIRAP` for every model it runs: it is faster. `Torch` is for X.
 
 ## Install
 
@@ -18,15 +21,17 @@ pip install "mdapy>=2.3.0"           # CPUs
 pip install "mdapy[cuda12]>=2.3.0"   # NVIDIA GPUs (CUDA 12)
 ```
 
-[Models with magnetic moments](#models-with-magnetic-moments) need MDAPY 2.4.0a2 or
-newer, a pre-release that pip installs only when it is named:
+[X](#every-model-through-pytorch) and [models with magnetic
+moments](#models-with-magnetic-moments) need MDAPY 2.4.0a2 or newer, a pre-release that
+pip installs only when it is named:
 
 ```bash
 pip install "mdapy==2.4.0a2"           # CPUs
 pip install "mdapy[cuda12]==2.4.0a2"   # NVIDIA GPUs (CUDA 12)
 ```
 
-MDAPY does not need mirap: it reads the model file only.
+MDAPY does not need mirap: it reads the model file or the package only. `Torch` needs
+PyTorch.
 
 ## The model
 
@@ -139,6 +144,31 @@ The input of the fitting net for each atom, as `mirap descriptor --level fit`
 ([Descriptors](../tutorials/active-learning.md#descriptors)). MDAPY's analyses of descriptors take
 them, e.g. to choose frames for training.
 
+## Every model through PyTorch
+
+`mirap export_pt2 --mdapy` compiles a model of any kind, X included, into a package for
+MDAPY's calculator `Torch`:
+
+```bash
+mirap export_pt2 mirap-x-omat.pt x.pt2 --mdapy --composition Cr Co Ni --device cuda --dtype float32
+```
+
+```python
+from mdapy.calculators import Torch
+
+potential = Torch("x.pt2")   # in place of MIRAP(...) on this page
+```
+
+| option | default | meaning |
+|---|---|---|
+| `--composition` | | the elements of the system, one symbol for each atom of a formula unit (`Ni Ni Al`): a model with composition experts is merged for it. Other models do without |
+| `--device` | `cuda` | `cuda` or `cpu`: where the package runs |
+| `--dtype` | `float32` | `float32` or `float64` |
+
+Compiling takes a few minutes. A package is tied to the kind of machine that compiled
+it: make it on the GPU and the type of processor that will run it. `descriptors` and the
+per-atom virials of the heat flux are those of `MIRAP` only.
+
 ## Models with magnetic moments
 
 A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) runs like any
@@ -163,25 +193,17 @@ The moments, directions and sizes, move in MDAPY's
 Magnetic models need MDAPY 2.4.0a2 or newer ([Install](#install)) and run in one process,
 on the CPU or one GPU. `pair_style mirap/kk` does not run them.
 
-They also run through MDAPY's `Torch` calculator, with PyTorch, as a package that
-`mirap export_pt2` compiles; it gives the same results, more slowly:
-
-```bash
-mirap export_pt2 run/mirap_final.pt model.pt2 --mdapy --device cuda --dtype float32
-```
-
-`Torch("model.pt2")` then takes the place of `MIRAP(...)`. A package is tied to the kind
-of machine that compiled it: make it on the GPU and the type of processor that will run
-it.
+[`Torch`](#every-model-through-pytorch) runs them too.
 
 ## Which engine
 
-| | `pair_style mirap/kk` | MDAPY `MIRAP` | ASE `MIRAPMDCalculator` |
-|---|---|---|---|
-| models | S, M, L, XL and own models (not X) | the same | all, X included |
-| hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, one GPU |
-| precision | float32 | mixed or double (GPU), double (CPU) | float32 (MD) or float64 |
-| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0 or newer | mirap, PyTorch, ASE |
+| | `pair_style mirap/kk` | MDAPY `MIRAP` | MDAPY `Torch` | ASE `MIRAPMDCalculator` |
+|---|---|---|---|---|
+| models | S, M, L, XL and own models (not X), without magnetic moments | S, M, L, XL and own models (not X) | all, X included | all, X included, without magnetic moments |
+| hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, a GPU | CPUs, one GPU |
+| precision | float32 | mixed or double (GPU), double (CPU) | float32 or float64 | float32 (MD) or float64 |
+| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0 or newer (magnetic moments: 2.4.0a2) | MDAPY 2.4.0a2 or newer, PyTorch | mirap, PyTorch, ASE |
 
-MDAPY's documentation describes the calculator in full:
-[MIRAP in MDAPY](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/).
+MDAPY's documentation describes the calculators in full:
+[MIRAP](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/) and
+[Torch](https://mushroomfire.github.io/mdapy/simulation/potentials/torch/).
