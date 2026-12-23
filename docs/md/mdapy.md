@@ -10,15 +10,15 @@ thermal conductivity and more. It has two calculators for them:
 | models | S, M, L, XL and the models you train with these or other local and message-passing architectures | all, X included |
 | reads | the model file of `mirap/kk` (`mirap.txt`, plain or compressed) | a package that `mirap export_pt2` compiles |
 | kernels | MDAPY's own, without PyTorch; the whole step on the GPU | the PyTorch model, compiled; the steps of the dynamics on the CPU |
-| MDAPY | 2.3.0 or newer | 2.4.0a2 or newer |
+| MDAPY | 2.3.1 or newer | 2.4.0a2 or newer |
 
 Take `MIRAP` for every model it runs: it is faster. `Torch` is for X.
 
 ## Install
 
 ```bash
-pip install "mdapy>=2.3.0"           # CPUs
-pip install "mdapy[cuda12]>=2.3.0"   # NVIDIA GPUs (CUDA 12)
+pip install "mdapy>=2.3.1"           # CPUs
+pip install "mdapy[cuda12]>=2.3.1"   # NVIDIA GPUs (CUDA 12)
 ```
 
 [X](#every-model-through-pytorch) and [models with magnetic
@@ -204,7 +204,7 @@ on the CPU or one GPU. `pair_style mirap/kk` does not run them.
 | models | S, M, L, XL and own models (not X), without magnetic moments | S, M, L, XL and own models (not X) | all, X included | all, X included, without magnetic moments |
 | hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, a GPU | CPUs, one GPU |
 | precision | float32 | mixed or double (GPU), double (CPU) | float32 or float64 | float32 (MD) or float64 |
-| needs | LAMMPS built with the mirap sources | MDAPY 2.3.0 or newer (magnetic moments: 2.4.0a2) | MDAPY 2.4.0a2 or newer, PyTorch | mirap, PyTorch, ASE |
+| needs | LAMMPS built with the mirap sources | MDAPY 2.3.1 or newer (magnetic moments: 2.4.0a2) | MDAPY 2.4.0a2 or newer, PyTorch | mirap, PyTorch, ASE |
 
 MDAPY's documentation describes the calculators in full:
 [MIRAP](https://mushroomfire.github.io/mdapy/simulation/potentials/mirap/) and
