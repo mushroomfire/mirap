@@ -766,8 +766,32 @@ def checkpoint(model: MIRAPModel, meta: Optional[Dict] = None) -> Dict:
             "meta": {**report.run_meta(), **(meta or {})}}
 
 
+def _save_whole(obj, path):
+    """``torch.save``, written whole, then renamed: a job killed while
+    writing leaves the previous file."""
+    tmp = f"{path}.tmp"
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
 def save_checkpoint(path, model: MIRAPModel, meta: Optional[Dict] = None):
-    torch.save(checkpoint(model, meta), path)
+    _save_whole(checkpoint(model, meta), path)
+
+
+def write_result(path: str, result: Dict):
+    """``result.json``: strict JSON (null for a number that is not finite),
+    written whole, then renamed."""
+    def plain(x):
+        if isinstance(x, dict):
+            return {k: plain(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [plain(v) for v in x]
+        return None if isinstance(x, float) and not math.isfinite(x) else x
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(plain(result), f, indent=1, ensure_ascii=False, allow_nan=False)
+        f.write("\n")
+    os.replace(tmp, path)
 
 
 # energy_loss / force_loss "squared": the decay per step of the running energy MAE and mean force error
@@ -782,6 +806,7 @@ LAMMPS_FILE = "mirap.txt"             # the trained model for pair_style mirap/k
 MLIAP_FILE = "mirap_mliap.pt"         # MIRAP-X: the trained model for pair_style mliap unified
 PREDICT_DIR = "predict"               # predict = true: the final model's {train,valid,test}.npz
 LOG_FILE = "train.log"                # every line of the screen output (appended on resume)
+RESULT_FILE = "result.json"           # how the run ended, for scripts: written last, absent while it runs
 
 
 def _tee(log, path: str):
@@ -801,11 +826,8 @@ def _tee(log, path: str):
 
 def save_state(path, model: MIRAPModel, opt: HybridMuon, extra: Dict):
     """The training state of ``resume``: a checkpoint (``load_model`` reads
-    it) with the optimiser state; written whole, then renamed, so a job
-    killed while writing leaves the previous state."""
-    tmp = path + ".tmp"
-    torch.save({**checkpoint(model), "optimizer": opt.state_dict(), **extra}, tmp)
-    os.replace(tmp, path)
+    it) with the optimiser state."""
+    _save_whole({**checkpoint(model), "optimizer": opt.state_dict(), **extra}, path)
 
 
 def load_model(path, device="cpu", dtype=torch.float32) -> MIRAPModel:
@@ -1168,6 +1190,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                      + ".", unset=True)
     if comm.main:
         os.makedirs(tc.out_dir, exist_ok=True)
+        if os.path.exists(os.path.join(tc.out_dir, RESULT_FILE)):
+            os.remove(os.path.join(tc.out_dir, RESULT_FILE))     # of an earlier run
         write_full_input(full_cfg, tc)
         log = _tee(log, os.path.join(tc.out_dir, LOG_FILE))
     for line in report.banner_lines():
@@ -1674,9 +1698,10 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     if tstore:
         res["test"] = evaluate(efv, tstore, tc.batch_size, eval_atoms, comm)
     if comm.main:
-        # the model and its provenance only: its errors depend on the data and
-        # the evaluation, and are in train.log, loss.out and the predictions
-        save_checkpoint(os.path.join(tc.out_dir, FINAL_FILE), model)
+        # the model, its provenance and how far the run got: its errors depend on the
+        # data and the evaluation, and are in train.log, loss.out and the predictions
+        save_checkpoint(os.path.join(tc.out_dir, FINAL_FILE), model,
+                        {"epoch": last_epoch, "epochs": tc.epochs})
     log(f"final   epoch {last_epoch} · energy references refit (L1) on all {report.n(store.n)} "
         f"training frames in {report.duration(t_refit)}")
     log(f"        their change: median {med:.2f} meV, largest {d:.1f} meV "
@@ -1699,7 +1724,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                 predicted.append(f"{PREDICT_DIR}/{name}.npz")
                 log(f"predict {prediction_summary(name, err, st.n)}")
     # the model for LAMMPS (a failure here costs the run nothing: the export commands do the same)
-    md_files = []
+    md_files, md_error = [], None
     if comm.main:
         try:
             md, why = write_lammps_model(os.path.join(tc.out_dir, FINAL_FILE), tc.out_dir)
@@ -1710,11 +1735,23 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
         except NotImplementedError as e:
             log(f"lammps  no LAMMPS file: {e}")
         except Exception as e:      # noqa: BLE001 (reported, the training result stands)
-            log(f"lammps  no LAMMPS file written ({type(e).__name__}: {e}); "
+            md_error = f"{type(e).__name__}: {e}"
+            log(f"lammps  no LAMMPS file written ({md_error}); "
                 f"mirap export {FINAL_FILE} {LAMMPS_FILE} writes it")
-    log(f"files   {report.rel(tc.out_dir)}/{{" + ", ".join(
-        [FINAL_FILE] + md_files + [FULL_INPUT_FILE, "loss.out", LOG_FILE] + predicted
-        + ([CHECKPOINT_FILE] if tc.checkpoint_every else [])) + "}")
+    files = ([FINAL_FILE] + md_files + [FULL_INPUT_FILE, "loss.out", LOG_FILE] + predicted
+             + ([CHECKPOINT_FILE] if tc.checkpoint_every else []))
+    log(f"files   {report.rel(tc.out_dir)}/{{" + ", ".join(files + [RESULT_FILE]) + "}")
+    if comm.main:
+        sets = {k: st for k, st in (("train", store), ("valid", vstore), ("test", tstore)) if st}
+        write_result(os.path.join(tc.out_dir, RESULT_FILE), {
+            "finished": last_epoch == tc.epochs, "epoch": last_epoch, "epochs": tc.epochs,
+            "stopped": None if last_epoch == tc.epochs else "max_hours",
+            "files": files, "lammps_error": md_error,
+            "frames": {k: int(st.n) for k, st in sets.items()},
+            "atoms": {k: int(store_atom_count(st)) for k, st in sets.items()},
+            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa"},
+            "energy_references": dict(zip(model.cfg.type_names, model.e_ref.detach().double().cpu().tolist())),
+            "seed": tc.seed, **report.run_meta()})
     comm.close()
     return model
 

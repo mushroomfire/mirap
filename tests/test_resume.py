@@ -7,6 +7,7 @@ with the same input is bitwise the uninterrupted run (weights, optimiser,
 loss curve, best checkpoint, report); ``resume`` itself changes nothing."""
 
 import dataclasses
+import json
 import os
 
 import pytest
@@ -92,6 +93,11 @@ def test_continued_run_is_the_uninterrupted_run(tmp_path, variant):
         logs.append(out)
         epoch = torch.load(cut / CHECKPOINT_FILE, weights_only=False)["epoch"]
         assert epoch == k and len(_rows(cut)) == k
+        meta = torch.load(cut / "mirap_final.pt", weights_only=False)["meta"]
+        assert (meta["epoch"], meta["epochs"]) == (k, 4)     # equal: the run is finished
+        r = json.loads((cut / "result.json").read_text())
+        assert (r["epoch"], r["epochs"], r["finished"]) == (k, 4, k == 4)
+        assert r["stopped"] == (None if k == 4 else "max_hours")
         if k < 4:
             assert any(f"time limit of {tc.max_hours:g} h reached after epoch {k}" in m for m in out)
     assert not any(m.startswith("resume ") for m in logs[0])
@@ -125,7 +131,10 @@ def test_a_finished_run_is_kept(tmp_path):
     before = torch.load(tmp_path / "mirap_final.pt", weights_only=False)["state_dict"]
     rows, report = _rows(tmp_path), _report(tmp_path)
     train(cfg, tc, log=_quiet)
-    after = torch.load(tmp_path / "mirap_final.pt", weights_only=False)["state_dict"]
+    final = torch.load(tmp_path / "mirap_final.pt", weights_only=False)
+    after = final["state_dict"]
+    assert (final["meta"]["epoch"], final["meta"]["epochs"]) == (2, 2)
+    assert not list(tmp_path.glob("*.tmp"))
     for k in before:
         assert torch.equal(before[k], after[k]), k
     assert _rows(tmp_path) == rows and _report(tmp_path) == report
@@ -173,3 +182,35 @@ def test_checkpoint_interval(tmp_path):
     train(cfg, _tc(tmp_path / "c", checkpoint_every=0), log=_quiet)
     assert seen == [1, 4] and not (tmp_path / "c" / CHECKPOINT_FILE).exists()
     assert (tmp_path / "c" / "mirap_final.pt").exists()
+
+
+def test_result_file(tmp_path, monkeypatch):
+    """result.json: the errors of the final model, the files it names, why there is
+    no LAMMPS file; strict JSON; absent while a run goes on or after one that fails."""
+    import mirap.train as mt
+
+    def strict(path):
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=lambda c: pytest.fail(c))
+    cfg, tc = _cfg("local"), _tc(tmp_path, epochs=1)
+    train(cfg, tc, log=_quiet)
+    r = strict(tmp_path / "result.json")
+    assert r["finished"] and r["lammps_error"] is None and "mirap.txt" in r["files"]
+    assert all((tmp_path / f).exists() for f in r["files"])
+    m = load_model(str(tmp_path / "mirap_final.pt"), dtype=torch.float64)
+    assert list(r["energy_references"]) == list(m.cfg.type_names)
+    assert list(r["energy_references"].values()) == pytest.approx(m.e_ref.tolist())
+    assert set(r["errors"]) == set(r["frames"]) == set(r["atoms"]) and r["frames"]["train"] > 0
+    assert all(v is None or v >= 0 for e in r["errors"].values() for v in e.values())
+
+    def fail(*a, **k):
+        assert not (tmp_path / "result.json").exists()
+        raise RuntimeError("no export")
+    monkeypatch.setattr(mt, "write_lammps_model", fail)
+    train(cfg, tc, log=_quiet)
+    assert "no export" in strict(tmp_path / "result.json")["lammps_error"]
+    monkeypatch.setattr(mt, "refit_energy_reference", fail)
+    with pytest.raises(RuntimeError):
+        train(cfg, tc, log=_quiet)
+    assert not (tmp_path / "result.json").exists()
+    mt.write_result(str(tmp_path / "x.json"), {"a": [float("nan"), 1.0], "b": {"c": float("inf")}})
+    assert strict(tmp_path / "x.json") == {"a": [None, 1.0], "b": {"c": None}}
