@@ -5,6 +5,8 @@ earlier 1.x version work in the later ones.
 
 ## 1.1.0
 
+23 December 2026.
+
 **New**
 
 - **Magnetic moments, a first version.** A model can take the magnetic moments of the
