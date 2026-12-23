@@ -724,8 +724,16 @@ def checkpoint(model: MIRAPModel, meta: Optional[Dict] = None) -> Dict:
             "meta": {**report.run_meta(), **(meta or {})}}
 
 
+def _save_whole(obj, path):
+    """``torch.save``, written whole, then renamed: a job killed while
+    writing leaves the previous file."""
+    tmp = f"{path}.tmp"
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
 def save_checkpoint(path, model: MIRAPModel, meta: Optional[Dict] = None):
-    torch.save(checkpoint(model, meta), path)
+    _save_whole(checkpoint(model, meta), path)
 
 
 # energy_loss / force_loss "squared": the decay per step of the running energy MAE and mean force error
@@ -759,11 +767,8 @@ def _tee(log, path: str):
 
 def save_state(path, model: MIRAPModel, opt: HybridMuon, extra: Dict):
     """The training state of ``resume``: a checkpoint (``load_model`` reads
-    it) with the optimiser state; written whole, then renamed, so a job
-    killed while writing leaves the previous state."""
-    tmp = path + ".tmp"
-    torch.save({**checkpoint(model), "optimizer": opt.state_dict(), **extra}, tmp)
-    os.replace(tmp, path)
+    it) with the optimiser state."""
+    _save_whole({**checkpoint(model), "optimizer": opt.state_dict(), **extra}, path)
 
 
 def load_model(path, device="cpu", dtype=torch.float32) -> MIRAPModel:
@@ -1574,9 +1579,10 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     if tstore:
         res["test"] = evaluate(efv, tstore, tc.batch_size, eval_atoms, comm)
     if comm.main:
-        # the model and its provenance only: its errors depend on the data and
-        # the evaluation, and are in train.log, loss.out and the predictions
-        save_checkpoint(os.path.join(tc.out_dir, FINAL_FILE), model)
+        # the model, its provenance and how far the run got: its errors depend on the
+        # data and the evaluation, and are in train.log, loss.out and the predictions
+        save_checkpoint(os.path.join(tc.out_dir, FINAL_FILE), model,
+                        {"epoch": last_epoch, "epochs": tc.epochs})
     log(f"final   epoch {last_epoch} · energy references refit (L1) on all {report.n(store.n)} "
         f"training frames in {report.duration(t_refit)}")
     log(f"        their change: median {med:.2f} meV, largest {d:.1f} meV "

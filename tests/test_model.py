@@ -250,10 +250,10 @@ def test_xyz_test_set_is_evaluated(tmp_path):
     r = final_errors(tmp_path)
     assert r["test"]["F_mae"] > 0 and r["valid"]["E_mae"] > 0 and r["epoch"] == 4
     assert not os.path.exists(tmp_path / "metrics.json")
-    # the model file: the model and its provenance, no errors
+    # the model file: the model, its provenance and the epochs done, no errors
     ck = torch.load(tmp_path / "mirap_final.pt", weights_only=False)
     assert set(ck) == {"config", "state_dict", "meta"}
-    assert set(ck["meta"]) == {"mirap", "commit", "torch", "date"}
+    assert set(ck["meta"]) == {"mirap", "commit", "torch", "date", "epoch", "epochs"}
     # train.log: every line of the screen output
     with open(tmp_path / "train.log", encoding="utf-8") as fh:
         assert fh.read().splitlines() == [str(m) for m in logs]
