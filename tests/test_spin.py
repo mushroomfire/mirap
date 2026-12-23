@@ -220,11 +220,11 @@ def test_training_learns_the_magnetic_energy(tmp_path):
     assert last < 0.5 * first                                    # the magnetic forces
     plain, spin = (json.loads((tmp_path / n / "result.json").read_text(encoding="utf-8")) for n in ("plain", "spin"))
     assert "M" not in plain["units"] and spin["units"]["M"] == "meV/μB" and spin["errors"]["valid"]["M_mae"] > 0
-    assert (plain["lammps_error"] is None) == ("mirap.txt" in plain["files"])
-    assert (spin["lammps_error"] is None) == ("mirap.txt" in spin["files"])
+    assert all(r["lammps_error"] is None and "mirap.txt" in r["files"] for r in (plain, spin))
     start = next(s for s in logs["tuned"] if s.startswith("start"))
     assert f"E {err['plain']['E_mae']:.2f} meV/atom" in start
-    assert any("mirap/kk has no magnetic moments" in s for s in logs["spin"])
+    assert any(s.startswith("mdapy   mirap.txt") for s in logs["spin"])
+    assert (tmp_path / "spin" / "mirap.txt").read_text().startswith("mirap 5\n")
 
     # the largest moments of the training data stay with the model
     seen = [0.0, 0.0]

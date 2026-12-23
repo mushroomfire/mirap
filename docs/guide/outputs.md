@@ -50,7 +50,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.
 | `input_full.toml` | at the start | every input key at the value the run used (the preset and the defaults filled in; unset keys as `# key = (unset)` comment lines), with the code version, commit and date in its header: it records exactly what the run used, whatever later code versions change |
 | `mirap_final.pt` | at the end | the trained model, with the refit energy references: its configuration, its weights and, in `meta`, the provenance (mirap version and commit, PyTorch version, date) and the epochs done; no errors (they depend on the data and the evaluation: `train.log`, `loss.out`, `predict/`) |
 | `train.log` | from the start, line by line | every line of the screen output (the progress line of a terminal aside); a resumed run appends to it after a blank line; a traceback that stops the run is appended too |
-| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file) |
+| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file). A model with magnetic moments: for [MDAPY](../md/mdapy.md#models-with-magnetic-moments) only |
 | `mirap_mliap.pt` | at the end, MIRAP-X | instead of `mirap.txt`: the model for LAMMPS `pair_style mliap unified` (float32; its layers are compiled at the first step in LAMMPS, uncompiled if that fails; `mirap lammps_mliap` writes it with other options) |
 | `loss.out` | every evaluated epoch | text table of the MAE |
 | `result.json` | last | how the run ended, for scripts ([below](#resultjson)) |

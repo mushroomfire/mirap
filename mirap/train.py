@@ -859,13 +859,10 @@ def write_lammps_model(final_path: str, out_dir: str) -> Tuple[str, List[str]]:
         from .lammps_mliap import MIRAPLammps
         torch.save(MIRAPLammps(model, dtype=torch.float32), os.path.join(out_dir, MLIAP_FILE))
         return MLIAP_FILE, []
-    if model.spin is not None:
-        raise NotImplementedError("pair_style mirap/kk has no magnetic moments; mirap export_pt2 --mdapy "
-                                  "writes the package for MDAPY")
     from .envelope import check
     from .export import export_mirap
     export_mirap(model, os.path.join(out_dir, LAMMPS_FILE), None)
-    return LAMMPS_FILE, check(model)
+    return LAMMPS_FILE, check(model) if model.spin is None else []      # (moments: for MDAPY only)
 
 
 # ---------------------------------------------------------------------------
@@ -1734,10 +1731,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             md_files = [md]
             style = "mliap unified" if md == MLIAP_FILE else "mirap/kk"
             log(f"lammps  {md}: pair_style {style}" + (
-                f" (generic readout kernels: {'; '.join(why)})" if why else ""))
-        except NotImplementedError as e:
-            md_error = str(e)
-            log(f"lammps  no LAMMPS file: {e}")
+                f" (generic readout kernels: {'; '.join(why)})" if why else "")
+                if model.spin is None else f"mdapy   {md}: calculator MIRAP (LAMMPS has no magnetic moments)")
         except Exception as e:      # noqa: BLE001 (reported, the training result stands)
             md_error = f"{type(e).__name__}: {e}"
             log(f"lammps  no LAMMPS file written ({md_error}); "

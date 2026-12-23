@@ -141,32 +141,38 @@ them, e.g. to choose frames for training.
 
 ## Models with magnetic moments
 
-A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) runs through
-MDAPY's `Torch` calculator, as a package that `mirap export_pt2` compiles:
+A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) runs like any
+other: training writes its `mirap.txt`, `mirap export` that of a checkpoint. The moments
+are the column `magmoms` of the system:
+
+```python
+import numpy as np
+from mdapy.build import build_crystal
+from mdapy.calculators import MIRAP
+
+potential = MIRAP("run/mirap.txt", device="cuda")
+iron = build_crystal("bcc", 2.84, elements="Fe", repeat=8)
+iron = iron.with_columns(magmoms=np.tile([0.0, 0.0, 2.2], (len(iron), 1)))   # μB
+result = potential.compute(iron, ("energy", "forces", "virial", "mforces"))
+result.mforces           # (N, 3) -dE/dm, eV/μB
+potential.moment_range   # the largest moment of each element in the training data, μB
+```
+
+The moments, directions and sizes, move in MDAPY's
+[spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
+Magnetic models need MDAPY 2.4.0a2 or newer ([Install](#install)) and run in one process,
+on the CPU or one GPU. `pair_style mirap/kk` does not run them.
+
+They also run through MDAPY's `Torch` calculator, with PyTorch, as a package that
+`mirap export_pt2` compiles; it gives the same results, more slowly:
 
 ```bash
 mirap export_pt2 run/mirap_final.pt model.pt2 --mdapy --device cuda --dtype float32
 ```
 
-```python
-import numpy as np
-from mdapy.build import build_crystal
-from mdapy.calculators import Torch
-
-potential = Torch("model.pt2")
-iron = build_crystal("bcc", 2.84, elements="Fe", repeat=8)
-iron = iron.with_columns(magmoms=np.tile([0.0, 0.0, 2.2], (len(iron), 1)))   # μB
-result = potential.compute(iron, ("energy", "forces", "virial", "mforces"))
-result.mforces   # (N, 3) -dE/dm, eV/μB
-```
-
-A package is tied to the kind of machine that compiled it: make it on the GPU and
-the type of processor that will run it.
-
-The moments, directions and sizes, move in MDAPY's
-[spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
-This needs PyTorch and MDAPY 2.4.0a2 or newer ([Install](#install)).
-`pair_style mirap/kk` and the calculator `MIRAP` do not run these models.
+`Torch("model.pt2")` then takes the place of `MIRAP(...)`. A package is tied to the kind
+of machine that compiled it: make it on the GPU and the type of processor that will run
+it.
 
 ## Which engine
 
