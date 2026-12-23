@@ -96,7 +96,9 @@ mirap export_pt2 mirap_final.pt mirap_x.pt2 --composition Cr Co Ni --device cuda
 | `--no-fused` | fused | on a GPU, compile the training path instead of the fused edge operations |
 | `--recompute` | off | recompute the messages in the backward pass instead of storing them |
 
-The export takes a few minutes (tracing the force graph and compiling it).
+The export takes a few minutes (tracing the force graph and compiling it). It
+needs a C++ compiler, and for an NVIDIA GPU the CUDA toolkit, found through
+`CUDA_HOME`.
 Load the package with the libtorch of the PyTorch that exported it; build the
 plugin as in [Installation](../installation.md#pair_style-miraptorch).
 

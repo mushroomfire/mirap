@@ -36,7 +36,8 @@ EXAMPLE = {
               "probe_ranks": [2, 2, 1, 1], "gram_degrees": [1, 2], "triples": [[1, 1, 2]],
               "couplings": [[2, 1, 1]], "zbl": 2.5, "zbl_typewise_factor": 0.7,
               "zbl_pairs": {"Co-Cr": [1.0, 2.3]}, "zbl_takeover": "auto",
-              "zbl_takeover_pairs": {"Co-Cr": [1.2, 1.5]}, "zbl_takeover_cap": 0.6},
+              "zbl_takeover_pairs": {"Co-Cr": [1.2, 1.5]}, "zbl_takeover_cap": 0.6,
+              "spin": True},
     "model.mp": {"widths": [64, 32, 16, 16], "cutoff": 5.0, "probe_ranks": [8, 4, 2],
                  "gram_degrees": [1, 2], "diag_degrees": [3], "triples": [[1, 1, 2]],
                  "couplings": [[2, 1, 1]]},
@@ -58,7 +59,7 @@ GROUPS = {
     "model": [
         (REQUIRED, ["type_names", "cutoff_radial", "cutoff_angular"]),
         (COMMON, ["preset", "mole_experts", "widths", "neurons", "zbl", "zbl_typewise_factor",
-                  "zbl_pairs", "zbl_takeover", "zbl_takeover_pairs", "zbl_takeover_cap"]),
+                  "zbl_pairs", "zbl_takeover", "zbl_takeover_pairs", "zbl_takeover_cap", "spin"]),
         (PRESET, ["probe_ranks", "gram_degrees", "diag_degrees", "triples", "diag_triples",
                   "couplings"]),
         (ADVANCED, ["n_basis", "film_modes", "type_embedding_dim", "readout_linear",
@@ -76,8 +77,8 @@ GROUPS = {
     "train": [
         (REQUIRED, ["train_xyz", "train_arrays", "valid_xyz", "valid_arrays", "valid_ratio"]),
         (COMMON, ["out_dir", "epochs", "batch_size", "batch_atoms", "lr", "lr_min",
-                  "warmup_epochs", "lambda_e", "lambda_f", "lambda_v", "energy_loss", "force_loss", "stage2_start",
-                  "stage2_energy_factor", "seed", "test_xyz",
+                  "warmup_epochs", "lambda_e", "lambda_f", "lambda_v", "lambda_m", "energy_loss", "force_loss",
+                  "stage2_start", "stage2_energy_factor", "seed", "test_xyz",
                   "test_arrays", "predict", "valid_max_frames", "train_max_frames", "device", "compile",
                   "log_every", "checkpoint_every", "resume", "max_hours", "init_from", "freeze"]),
         (ADVANCED, ["valid_strategy", "energy_key", "weight_decay", "tf32", "eval_every",
@@ -95,7 +96,7 @@ def clean(t):
     t = t.replace("`null`", "unset")
     for a, b in (("$", ""), ("\\le", "<="), ("\\ge", ">="), ("\\dots", "..."), ("\\sqrt", "sqrt"),
                  ("\\sum", "sum"), ("\\chi", "chi"), ("\\,", " "), ("\\tanh", "tanh"),
-                 ("\\kappa", "kappa"), ("\\leftarrow", "<-")):
+                 ("\\kappa", "kappa"), ("\\leftarrow", "<-"), ("\\partial ", "d"), ("\\partial", "d")):
         t = t.replace(a, b)
     return t.strip()
 

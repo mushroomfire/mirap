@@ -50,7 +50,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.
 | `input_full.toml` | at the start | every input key at the value the run used (the preset and the defaults filled in; unset keys as `# key = (unset)` comment lines), with the code version, commit and date in its header: it records exactly what the run used, whatever later code versions change |
 | `mirap_final.pt` | at the end | the trained model, with the refit energy references: its configuration, its weights and, in `meta`, the provenance (mirap version and commit, PyTorch version, date) and the epochs done; no errors (they depend on the data and the evaluation: `train.log`, `loss.out`, `predict/`) |
 | `train.log` | from the start, line by line | every line of the screen output (the progress line of a terminal aside); a resumed run appends to it after a blank line; a traceback that stops the run is appended too |
-| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file) |
+| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file). A model with magnetic moments: for [MDAPY](../md/mdapy.md#models-with-magnetic-moments) only |
 | `mirap_mliap.pt` | at the end, MIRAP-X | instead of `mirap.txt`: the model for LAMMPS `pair_style mliap unified` (float32; its layers are compiled at the first step in LAMMPS, uncompiled if that fails; `mirap lammps_mliap` writes it with other options) |
 | `loss.out` | every evaluated epoch | text table of the MAE |
 | `result.json` | last | how the run ended, for scripts ([below](#resultjson)) |
@@ -86,8 +86,8 @@ result["finished"], result["errors"]["valid"]["F_rmse"]   # meV/Å
 | `files` | the files written, relative to `out_dir` |
 | `lammps_error` | null, or why `mirap.txt` (MIRAP-X: `mirap_mliap.pt`) was not written |
 | `frames`, `atoms` | their numbers in the `train`, `valid` and `test` sets that exist |
-| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model; `train` on the training sample; null where no frame has the label |
-| `units` | those of `E`, `F` and `S` |
+| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model, with magnetic moments also `M_mae`, `M_rmse`; `train` on the training sample; null where no frame has the label |
+| `units` | those of `E`, `F`, `S` and `M` |
 | `energy_references` | per element (eV) |
 | `seed`, `mirap`, `commit`, `torch`, `date` | the seed and the provenance |
 
@@ -107,6 +107,7 @@ Two comment lines, then one row per evaluated epoch:
 | `loss` | mean training loss of the epoch |
 | `train_E`, `train_F`, `train_S` | MAE on the training sample (meV/atom, meV/Å, GPa); `nan` when not evaluated |
 | `valid_E`, `valid_F`, `valid_S` | the same on the validation set; `nan` without one |
+| `train_M`, `valid_M` | models with `spin` only: MAE of the magnetic forces (meV/μB) |
 | `time_s` | wall time of the epoch, including the evaluation (s) |
 
 A resumed run truncates the file to the epoch of the state before it
@@ -170,6 +171,7 @@ a MoLE model, the composition and the expert weights $\alpha$ of the merge.
 |---|---|---|
 | `energy` | (frames, 2) | energy per atom (eV/atom): reference, predicted |
 | `force` | (atoms, 6) | forces (eV/Å): reference `x y z`, predicted `x y z` |
+| `mforce` | (atoms, 6) | models with `spin` only: magnetic forces (eV/μB), in the same order |
 | `stress` | (frames, 12) | stress −W/V (GPa, positive under tension): reference `xx yy zz yz xz xy`, predicted `xx yy zz yz xz xy` |
 | `natoms` | (frames,) | atoms per frame |
 | `meta` | () | JSON string: `units`, `columns`, `stress_components`, `errors`, the model, the data or set |

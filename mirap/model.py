@@ -53,6 +53,7 @@ from .mp import MP_CALIB_ATOMS, ColumnStats, MessagePassing, layer_configs
 from .presets import expand as expand_preset
 from .radial import chebyshev, envelope
 from .readout import Readout
+from .spin import SpinConfig, SpinMoments
 from .xnet import XConfig, XNet
 
 # the MoLE gate: composition embedding and hidden width
@@ -125,6 +126,10 @@ class MIRAPConfig:
     # into a plain net for a fixed composition (mirap.mole.merge). 0 = off
     # (an input may write false)
     mole_experts: int = 0
+    # magnetic moments as an input (mirap/spin.py): a dict of SpinConfig keys
+    # ({} or true: its defaults); None = off. Every frame then needs its
+    # ``magmoms``. Not combined with xnet
+    spin: Optional[Union[Dict, bool]] = None
 
     @property
     def num_types(self) -> int:
@@ -145,6 +150,8 @@ class MIRAPConfig:
             raise ValueError("mole_experts: false (off) or the number of experts (at least 2)")
         if d.get("mole_experts") is False:
             d = {**d, "mole_experts": 0}                  # false: no experts, as zbl = false
+        if d.get("spin") is True:
+            d = {**d, "spin": {}}
         # TOML has no null: false unsets a key that is unset by default
         unset = {f.name for f in dataclasses.fields(cls) if f.default is None}
         return cls(**{k: (None if v is False and k in unset else v) for k, v in d.items()})
@@ -183,6 +190,10 @@ class MIRAPConfig:
             XConfig.from_dict(self.xnet).validate(rc_a)
             if self.mp is not None:
                 raise ValueError("xnet is not combined with mp")
+        if self.spin is not None:
+            SpinConfig.from_dict(self.spin).validate(self.widths)
+            if self.xnet is not None:
+                raise ValueError("spin is not combined with xnet")
         if self.mole_experts and self.mole_experts < 2:
             raise ValueError("mole_experts: 0 (off) or at least 2")
 
@@ -222,7 +233,8 @@ def _resolved_config(cfg: "MIRAPConfig", readout: Readout,
     if xnet is not None:
         x = dataclasses.asdict(XConfig.from_dict(cfg.xnet))
         x["cutoff"] = xnet.rc
-    return dataclasses.replace(cfg, mp=mp, xnet=x, **_readout_keys(readout))
+    spin = None if cfg.spin is None else dataclasses.asdict(SpinConfig.from_dict(cfg.spin))
+    return dataclasses.replace(cfg, mp=mp, xnet=x, spin=spin, **_readout_keys(readout))
 
 
 def resolve_config(cfg: "MIRAPConfig") -> "MIRAPConfig":
@@ -281,7 +293,8 @@ class MIRAPModel(nn.Module):
         # the FiLM modulation (γ, β, U) has one row per neighbour element
         # (the fitting net knows the centre element)
         self.n_rows = T
-        for tag, w in (("rad", self.widths[0]), ("ang", self.width_ang)):
+
+        def radial_parameters(tag, w):
             sig = 1.0 / math.sqrt(K)
             self.register_parameter(f"w_{tag}", nn.Parameter(
                 sig * torch.randn(K, w, dtype=dtype)))
@@ -293,6 +306,8 @@ class MIRAPModel(nn.Module):
                 torch.zeros(self.n_rows, w, dtype=dtype)))
             self.register_parameter(f"u_{tag}", nn.Parameter(
                 0.1 * torch.randn(self.n_rows, w, R, dtype=dtype)))
+        radial_parameters("rad", self.widths[0])
+        radial_parameters("ang", self.width_ang)
 
         # ---- readout and descriptor calibration
         def tup(xs):
@@ -301,7 +316,12 @@ class MIRAPModel(nn.Module):
             self.widths, cfg.probe_ranks, cfg.gram_degrees, tup(cfg.triples),
             tup(cfg.couplings), cfg.diag_degrees, tup(cfg.diag_triples),
             dtype=dtype)
-        self.dim = self.readout.dim() + 2          # + the two normalisers
+        self.dim_geometry = self.readout.dim() + 2          # + the two normalisers
+        # ---- the magnetic moments' features follow those of the geometry
+        self.spin = None
+        if cfg.spin is not None:
+            self.spin = SpinMoments(SpinConfig.from_dict(cfg.spin), self.widths, dtype)
+        self.dim = self.dim_geometry + (self.spin.dim() if self.spin is not None else 0)
         self.register_buffer("q_mean", torch.zeros(self.dim, dtype=dtype))
         self.register_buffer("q_inv_std", torch.ones(self.dim, dtype=dtype))
         # ---- message-passing layers (mirap/mp.py): each layer's features
@@ -378,6 +398,13 @@ class MIRAPModel(nn.Module):
             self.mole_b1 = nn.Parameter(torch.zeros(H, dtype=dtype))
             self.mole_w2 = nn.Parameter(torch.randn(H, K, dtype=dtype) / math.sqrt(H))
             self.mole_b2 = nn.Parameter(torch.zeros(K, dtype=dtype))
+        # the spin moments' radial functions, after every other draw
+        if self.spin is not None:
+            K = cfg.n_basis
+            radial_parameters("spr", self.spin.radial_channels)
+            if self.spin.l_max:
+                radial_parameters("spa", self.spin.angular_channels)
+
     # ------------------------------------------------------------------
     @property
     def dtype(self):
@@ -457,7 +484,7 @@ class MIRAPModel(nn.Module):
     # terms for its backward edge scan.
 
     def pair_terms(self, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
-                   types):
+                   types, spins=None):
         """Per-pair contributions and their scatter keys.
 
         Returns ``terms`` (name -> (P, ...) tensor) and ``keys`` (name ->
@@ -468,7 +495,9 @@ class MIRAPModel(nn.Module):
         - ``rad_a`` (N, W_0): scalar moments directly (no type sum);
         - ``ang``  (N, S_A): Σ_j Φ_c(r) Y_lm(r̂), degree blocks (2l+1, W_l);
         - ``d0``, ``da`` (N,): Σ χ² over the radial and the angular list
-          (coordination normalisers).
+          (coordination normalisers);
+        - ``spin_r``, ``spin_a`` (N, …): the spin moments (mirap/spin.py),
+          with ``spins`` (N, 3), the magnetic moments of the atoms.
         """
         cfg = self.cfg
         N, T = types.shape[0], self.num_types
@@ -507,6 +536,21 @@ class MIRAPModel(nn.Module):
         keys["d0"] = (pi_rad, N)
         terms["da"] = chia * chia
         keys["da"] = (pi_ang, N)
+        if self.spin is not None:
+            if spins is None:
+                raise ValueError("a model with spin needs the magnetic moments of the atoms (magmoms)")
+            if self.spin.sc.cutoff is not None:
+                rc, rca = self.spin.within(rc), self.spin.within(rca)
+                chi, chia = envelope(r, rc), envelope(ra, rca)
+            # (index_select: eager autograd sums the gradient with index_add)
+            sp = self.spin.pair_terms(
+                self._radial("spr", r, rc, chi, types[pj_rad]), spins.index_select(0, pj_rad),
+                self._radial("spa", ra, rca, chia, types[pj_ang]) if self.spin.l_max else None, y,
+                spins.index_select(0, pj_ang))
+            terms.update(sp)
+            keys["spin_r"] = (pi_rad, N)
+            if self.spin.l_max:
+                keys["spin_a"] = (pi_ang, N)
         return terms, keys
 
     @staticmethod
@@ -538,7 +582,7 @@ class MIRAPModel(nn.Module):
                 + torch.einsum("na,nb,abw->nw", oh, X, bet)
                 + torch.einsum("na,nbr,abwr->nw", oh, q, u))
 
-    def descriptor_from_sums(self, sums, types):
+    def descriptor_from_sums(self, sums, types, spins=None):
         """(N, D) raw descriptor from the per-atom sums of ``pair_terms``."""
         cfg = self.cfg
         N = types.shape[0]
@@ -555,20 +599,24 @@ class MIRAPModel(nn.Module):
             size = (2 * l + 1) * W[l]
             blocks.append(acc[:, off:off + size].view(N, 2 * l + 1, W[l]))
             off += size
+        if self.spin is not None:
+            extra.append(self.spin.features(
+                spins, sums["spin_r"] / s0.unsqueeze(-1),
+                sums["spin_a"] / sa.unsqueeze(-1) if self.spin.l_max else None, blocks))
         return torch.cat([self.readout(blocks)] + extra, dim=-1)
 
     def descriptor(self, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
-                   types):
+                   types, spins=None):
         """(N, D) raw (unstandardised) descriptor."""
         terms, keys = self.pair_terms(rij_rad, rij_ang, pi_rad, pj_rad,
-                                      pi_ang, pj_ang, types)
-        return self.descriptor_from_sums(self.scatter_terms(terms, keys), types)
+                                      pi_ang, pj_ang, types, spins)
+        return self.descriptor_from_sums(self.scatter_terms(terms, keys), types, spins)
 
-    def energy_from_sums(self, sums, types, comp=None):
+    def energy_from_sums(self, sums, types, comp=None, spins=None):
         """Per-atom energy (no ZBL) from the per-atom sums."""
         if self.mp is not None or self.xnet is not None:
             raise NotImplementedError("the per-atom-sum path has no message-passing layer")
-        q = (self.descriptor_from_sums(sums, types) - self.q_mean) * self.q_inv_std
+        q = (self.descriptor_from_sums(sums, types, spins) - self.q_mean) * self.q_inv_std
         return self.fitting(q, types, comp)
 
     @property
@@ -611,7 +659,7 @@ class MIRAPModel(nn.Module):
         return e + oh @ self.e_ref
 
     def forward(self, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types,
-                comp=None, x_pairs=None, exchange=None):
+                comp=None, x_pairs=None, exchange=None, spins=None):
         """Per-atom energies without the additive ZBL (pure; traceable).
         ``comp``: the (N, T) composition of every atom's frame, read by MoLE
         models only (:func:`frame_composition`; None = the atoms form one
@@ -623,13 +671,15 @@ class MIRAPModel(nn.Module):
         returns the (N, F) per-atom features ``x`` with the ghost rows
         replaced by their owners' (LAMMPS, mirap/lammps_mliap.py). The
         message layers read the ghosts' features through it; the energies of
-        the owned atoms are exact, those of the ghost rows are not used."""
+        the owned atoms are exact, those of the ghost rows are not used.
+        ``spins``: the (N, 3) magnetic moments (Bohr magneton) of a model with
+        ``spin``."""
         geom = (rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang)
         if self.mp is None and self.xnet is None:
-            q = self.descriptor(*geom, types)
+            q = self.descriptor(*geom, types, spins)
             return self.fitting((q - self.q_mean) * self.q_inv_std, types, comp)
-        sums = self.scatter_terms(*self.pair_terms(*geom, types))
-        q = (self.descriptor_from_sums(sums, types) - self.q_mean) * self.q_inv_std
+        sums = self.scatter_terms(*self.pair_terms(*geom, types, spins))
+        q = (self.descriptor_from_sums(sums, types, spins) - self.q_mean) * self.q_inv_std
         if exchange is not None:
             q = exchange(q)
         if self.xnet is not None:
@@ -686,7 +736,7 @@ class MIRAPModel(nn.Module):
             if self.mp is not None and n_kept < MP_CALIB_ATOMS:
                 kept.append(b)
                 n_kept += b["atom_types"].shape[0]
-            q = self.descriptor(*geometry_args(b)).double()
+            q = self.descriptor(*geometry_args(b), b.get("magmoms")).double()
             if s1 is None:
                 s1 = q.sum(0)
                 qmin, qmax = q.min(0).values, q.max(0).values
@@ -713,8 +763,9 @@ class MIRAPModel(nn.Module):
             stats = ColumnStats()
             for b in batches:
                 geom, types = geometry_args(b)[:6], b["atom_types"]
-                sums = self.scatter_terms(*self.pair_terms(*geom, types))
-                q = (self.descriptor_from_sums(sums, types) - self.q_mean) * self.q_inv_std
+                spins = b.get("magmoms")
+                sums = self.scatter_terms(*self.pair_terms(*geom, types, spins))
+                q = (self.descriptor_from_sums(sums, types, spins) - self.q_mean) * self.q_inv_std
                 feats = self.message_features(q, types, geom, n_layers=t)
                 x = torch.cat(feats, dim=-1) if len(feats) > 1 else q
                 stats.add(layer.raw(x, types, *geom)[0])
@@ -729,18 +780,24 @@ def geometry_args(batch) -> Tuple:
 
 def energy_forces_virial(model: MIRAPModel, energy_fn, rij_rad, rij_ang,
                          pi_rad, pj_rad, pi_ang, pj_ang, types,
-                         create_graph: bool):
-    """Per-atom energy, forces and per-atom virial by autograd.
+                         create_graph: bool, spins=None):
+    """Per-atom energy, forces and per-atom virial by autograd, and with
+    ``spins`` (N, 3) the magnetic forces -dE/dm (N, 3).
 
-    ``energy_fn(rr, ra)`` returns per-atom energies without ZBL (the model's
-    forward, or a functional call of it during tracing).
+    ``energy_fn(rr, ra)`` (``energy_fn(rr, ra, spins)``) returns per-atom
+    energies without ZBL (the model's forward, or a functional call of it
+    during tracing).
     """
     rr = rij_rad.detach().requires_grad_(True)
     ra = rij_ang.detach().requires_grad_(True)
-    ei = energy_fn(rr, ra)
-    gr, ga = torch.autograd.grad(ei.sum(), [rr, ra], create_graph=create_graph,
-                                 allow_unused=True)
-    return _with_zbl(model, ei, rr, gr, ra, ga, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types)
+    wrt = [rr, ra]
+    if spins is not None:
+        wrt.append(spins.detach().requires_grad_(True))
+    ei = energy_fn(*wrt)
+    grads = torch.autograd.grad(ei.sum(), wrt, create_graph=create_graph, allow_unused=True)
+    out = _with_zbl(model, ei, rr, grads[0], ra, grads[1], rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
+                    types)
+    return out if spins is None else out + (-grads[2],)
 
 
 def _with_zbl(model, ei, rr, gr, ra, ga, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types):
@@ -758,7 +815,7 @@ def _with_zbl(model, ei, rr, gr, ra, ga, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang
 
 
 def centroid_virials(model: MIRAPModel, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
-                     types, comp=None):
+                     types, comp=None, spins=None):
     """Per-atom energies, forces and the (N, 9) per-atom virials in the
     centroid form of the site energies, W_k = sum_i (x_i - x_k) (x) dU_i/dx_k
     (row-major, [a][b] = sum r_a F_b), for a model with at most one message
@@ -785,7 +842,7 @@ def centroid_virials(model: MIRAPModel, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang
     if layer is not None:
         layer.tap = tap
     try:
-        ei = model(rr, ra, pi_rad, pj_rad, pi_ang, pj_ang, types, comp=comp)
+        ei = model(rr, ra, pi_rad, pj_rad, pi_ang, pj_ang, types, comp=comp, spins=spins)
     finally:
         if layer is not None:
             layer.tap = None

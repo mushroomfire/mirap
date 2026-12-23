@@ -236,22 +236,25 @@ def test_export_needs_the_composition_of_a_model_with_experts(mole_file):
 def test_export_command_line_options(model_file, monkeypatch, capsys):
     seen = {}
 
-    def fake(model, path, composition, device, dtype, fused, recompute):
+    def fake(model, path, composition, device, dtype, fused, recompute, mdapy):
         seen.update(path=path, composition=composition, device=device, dtype=dtype, fused=fused,
-                    recompute=recompute, cfg=model.cfg)
+                    recompute=recompute, mdapy=mdapy, cfg=model.cfg)
         return path
 
     monkeypatch.setattr(export_pt2, "export", fake)
     export_pt2.main([model_file, "out.pt2"])
     assert (seen["path"], seen["composition"], seen["device"], seen["dtype"], seen["fused"],
-            seen["recompute"]) == ("out.pt2", None, "cuda", torch.float32, True, False)
-    assert capsys.readouterr().out.strip() == "out.pt2: AOTInductor package for cuda, float32"
+            seen["recompute"], seen["mdapy"]) == ("out.pt2", None, "cuda", torch.float32, True, False, False)
+    assert capsys.readouterr().out.strip() == "out.pt2: AOTInductor package of LAMMPS for cuda, float32"
+    export_pt2.main([model_file, "out.pt2", "--mdapy"])
+    assert seen["mdapy"]
+    assert capsys.readouterr().out.strip() == "out.pt2: AOTInductor package of MDAPY's Torch for cuda, float32"
     export_pt2.main([model_file, "--composition", "Cr", "Co", "--device", "cpu", "--dtype", "float64",
                      "--no-fused", "out.pt2", "--recompute"])
     assert (seen["composition"], seen["device"], seen["dtype"], seen["fused"], seen["recompute"]) == (
         ["Cr", "Co"], "cpu", F64, False, True)
     assert seen["cfg"].type_names == TYPES
-    assert capsys.readouterr().out.strip() == "out.pt2: AOTInductor package for cpu, float64"
+    assert capsys.readouterr().out.strip() == "out.pt2: AOTInductor package of LAMMPS for cpu, float64"
 
 
 @pytest.mark.parametrize("argv", [[], ["m.pt"], ["a.pt", "b.pt", "c.pt"], ["--device", "cpu", "m.pt"]])

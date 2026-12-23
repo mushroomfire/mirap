@@ -31,6 +31,9 @@ print(atoms.get_stress())                  # eV/Å³, Voigt order, tensile posit
   and clusters a vacuum box.
 - A model with composition experts uses the composition of each structure
   it is given; no `--composition` is needed here.
+- A model with [`spin`](input-parameters.md#magnetic-moments-spin) takes the moments of
+  `atoms.set_initial_magnetic_moments` (vectors, or numbers along z; zero when not set) as they
+  are, without relaxing them; `atoms.calc.results["mforces"]` holds the magnetic forces (eV/μB).
 
 It works with every ASE tool (optimisers, NEB, phonons, …):
 
@@ -93,6 +96,7 @@ the final model, on the ranks of the training. One compressed archive per set
 |---|---|---|
 | `energy` | (frames, 2) | energy per atom (eV/atom): reference, predicted |
 | `force` | (atoms, 6) | forces (eV/Å): reference x y z, predicted x y z |
+| `mforce` | (atoms, 6) | models with `spin` only: magnetic forces (eV/μB): reference x y z, predicted x y z |
 | `stress` | (frames, 12) | stress (GPa, positive under tension): reference xx yy zz yz xz xy, predicted xx yy zz yz xz xy |
 | `natoms` | (frames,) | atoms per frame (the rows of `force` follow the frames) |
 | `meta` | () | JSON: units, conventions, model, data, and the MAE and RMSE |

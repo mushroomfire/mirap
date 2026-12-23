@@ -102,4 +102,6 @@ def merge(model: MIRAPModel, composition: Composition) -> MIRAPModel:
             v = torch.tensordot(alpha, v.double(), dims=([0], [0])).to(v.dtype)
         state[k] = v
     plain.load_state_dict(state)
+    if model.spin is not None:
+        plain.spin.range = model.spin.range
     return plain.train(model.training)

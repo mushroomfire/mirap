@@ -1,0 +1,45 @@
+# Release notes
+
+`pip install --upgrade pymirap` installs the newest version. Models and inputs of an
+earlier 1.x version work in the later ones.
+
+## 1.1.0
+
+23 December 2026.
+
+**New**
+
+- **Magnetic moments, a first version.** A model can take the magnetic moments of the
+  atoms as an input ([`spin`](guide/input-parameters.md#magnetic-moments-spin)) and gives
+  the magnetic forces $-\partial E/\partial\mathbf m_i$; a model without moments can be the
+  start of one with them. Spin-lattice dynamics runs
+  [in MDAPY](md/mdapy.md#models-with-magnetic-moments). The interface may still change, and
+  there are no pretrained magnetic models yet.
+- **Every model in MDAPY, X included**: `mirap export_pt2 --mdapy` compiles a model for
+  MDAPY's calculator [`Torch`](md/mdapy.md#every-model-through-pytorch).
+- **[`result.json`](guide/outputs.md#resultjson)** at the end of a training: whether it is
+  finished, the files, the errors and the energy references, for scripts.
+- `mirap extrapolation build --out-report` and `select --out-grades` write
+  [their results](tutorials/active-learning.md) to files.
+
+**Faster**
+
+- The neighbour list of XYZ frames and of the ASE calculator takes a time proportional to
+  the number of atoms: 1,728 atoms in 0.04 s instead of 1.2 s, with the same pairs.
+- `pair_style mirap/kk`: M on a V100, 13 % less time per step.
+
+**Fixed**
+
+- `mirap_final.pt` holds the epochs done and those of the input, and is written whole: a
+  job killed while writing leaves no damaged file.
+- `mirap extrapolation`: no grade from round-off where the training set spans every
+  direction.
+
+## 1.0.0
+
+10 December 2026. The first public release.
+
+- Training from one GPU to several nodes, and fine-tuning of the pretrained models.
+- Molecular dynamics in LAMMPS with `pair_style mirap/kk` on NVIDIA and AMD GPUs and on
+  CPUs, MIRAP-X through ML-IAP or `pair_style mirap/torch`, and an ASE calculator.
+- [Pretrained models](models/index.md) in five sizes.

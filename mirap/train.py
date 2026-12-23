@@ -107,6 +107,8 @@ class TrainConfig:
     lambda_e: float = 20.0
     lambda_f: float = 20.0
     lambda_v: float = 5.0
+    # models with spin: per-atom norm of the magnetic-force error (eV per Bohr magneton)
+    lambda_m: float = 20.0
     # "squared": the energy term is the square of the per-atom energy error
     # over twice its running mean (an exponential average of the batches'
     # energy MAE), so a frame at the typical error is weighed as by the MAE
@@ -281,7 +283,8 @@ def store_atom_count(store) -> int:
 # Energy / forces / virial, eager or traced
 
 class EFV:
-    """Energy, forces and virial of a batch; ``mode`` is ``"eager"`` or a
+    """Energy, forces and virial of a batch (and, of a model with spin, the
+    magnetic forces); ``mode`` is ``"eager"`` or a
     compile backend: ``"inductor"`` (torch.compile of the traced force
     graph) or ``"fx"`` (the traced graph, uncompiled)."""
 
@@ -306,20 +309,28 @@ class EFV:
 
     def _extra(self, extra) -> Dict:
         """The keyword arguments of the model behind the geometry: ``comp``
-        (MoLE) and ``x_pairs`` (MIRAP-X with a shorter cutoff), in that order."""
+        (MoLE), ``x_pairs`` (MIRAP-X with a shorter cutoff) and ``spins`` (the
+        magnetic moments), in that order."""
         m = self.model
-        names = ["comp"] * m.uses_composition + ["x_pairs"] * m.x_subset
+        names = ["comp"] * m.uses_composition + ["x_pairs"] * m.x_subset + ["spins"] * (m.spin is not None)
         return dict(zip(names, extra))
+
+    @staticmethod
+    def _energy_fn(call, kw):
+        """(``energy_fn``, spins) of :func:`mirap.model.energy_forces_virial`:
+        ``call(rr, ra, kw)`` is the model on two pair-vector lists."""
+        kw = dict(kw)
+        spins = kw.pop("spins", None)
+        if spins is None:
+            return (lambda rr, ra: call(rr, ra, kw)), None
+        return (lambda rr, ra, sp: call(rr, ra, {**kw, "spins": sp})), spins
 
     def _raw(self, pvals, rij_r, rij_a, pi_r, pj_r, pi_a, pj_a, types, *extra):
         pd = dict(zip(self.keys, pvals))
-        kw = self._extra(extra)
-
-        def fn(rr, ra):
-            return functional_call(self.model, pd,
-                                   (rr, ra, pi_r, pj_r, pi_a, pj_a, types), kw)
+        fn, spins = self._energy_fn(lambda rr, ra, kw: functional_call(
+            self.model, pd, (rr, ra, pi_r, pj_r, pi_a, pj_a, types), kw), self._extra(extra))
         return energy_forces_virial(self.model, fn, rij_r, rij_a, pi_r, pj_r,
-                                    pi_a, pj_a, types, create_graph=True)
+                                    pi_a, pj_a, types, create_graph=True, spins=spins)
 
     def _energy(self, pvals, rij_r, rij_a, pi_r, pj_r, pi_a, pj_a, types, *extra):
         """Per-atom energies with ZBL, no forces."""
@@ -369,6 +380,11 @@ class EFV:
         if m.x_subset:
             xp = batch.get("x_pairs")              # given: e.g. the MD calculator's Verlet list
             extra += (m.x_pair_index(batch["rij_ang"]) if xp is None else xp,)
+        if m.spin is not None:
+            if "magmoms" not in batch:
+                raise ValueError("a model with spin needs the magnetic moments of every frame "
+                                 "(the column magmoms of the xyz file)")
+            extra += (batch["magmoms"],)
         return geom + extra
 
     def _prime_args(self, geom):
@@ -399,6 +415,8 @@ class EFV:
             extra += (frame_composition(types, sidx, 2, m.num_types, dt),)
         if m.x_subset:
             extra += (torch.randint(0, npa, (nx,), generator=g).to(dev),)
+        if m.spin is not None:
+            extra += (torch.randn(na, 3, generator=g, dtype=torch.float64).to(device=dev, dtype=dt),)
         return (self._pvals(), rij(npr, m.rc_radial), rij(npa, m.rc_angular),
                 *ints, types, *extra)
 
@@ -407,10 +425,10 @@ class EFV:
         geom = inputs[:7]
         if self.mode == "eager":
             m = self.model
-            rest, kw = geom[2:], self._extra(inputs[7:])
-            return energy_forces_virial(
-                m, lambda rr, ra: m(rr, ra, *rest, **kw), *geom,
-                create_graph=create_graph)
+            rest = geom[2:]
+            fn, spins = self._energy_fn(lambda rr, ra, kw: m(rr, ra, *rest, **kw),
+                                        self._extra(inputs[7:]))
+            return energy_forces_virial(m, fn, *geom, create_graph=create_graph, spins=spins)
         if self._compiled is None:
             gm = make_fx(lambda *a: self._raw(*a), tracing_mode="symbolic",
                          _allow_non_fake_inputs=True)(*self._prime_args(geom))
@@ -432,8 +450,9 @@ class EFV:
         return centroid_virials(self.model, *inputs[:7], **self._extra(inputs[7:]))
 
 
-def batch_terms(ei, forces, virial, batch):
-    """Per-batch sums for the loss (frame-weighted) and the metrics."""
+def batch_terms(ei, forces, virial, batch, mforces=None):
+    """Per-batch sums for the loss (frame-weighted) and the metrics.
+    ``mforces``: the magnetic forces of a model with spin."""
     dt = ei.dtype
     ns = batch["num_structures"]
     sidx = batch["struct_idx"]
@@ -462,32 +481,43 @@ def batch_terms(ei, forces, virial, batch):
                f_sq=(aw[:, 0] * (df * df).sum(-1)).sum(),
                f_norm=(aw[:, 0] * torch.linalg.vector_norm(df, dim=-1)).sum(),
                v_abs=(w.unsqueeze(-1) * dv.abs()).sum() / 6.0)
+    if mforces is not None:
+        mm = batch["mforce_mask"].to(dt).unsqueeze(-1)
+        dm = (mforces - batch["mforces"]) * mm
+        out.update(m=(dm * dm).sum() / 3.0, n_m=mm.sum(), m_mae=dm.abs().sum() / 3.0,
+                   m_norm=(aw[:, 0] * torch.linalg.vector_norm(dm, dim=-1)).sum())
     return out
 
 
 def loss_from_terms(t, weights, e_scale=None, f_scale=None):
     """The loss of a batch: MAE of the energy per atom, of the per-atom
     force-error norm and of the virial components per atom, weighted by
-    ``weights`` = (lambda_e, lambda_f, lambda_v). With ``e_scale`` (eV/atom,
+    ``weights`` = (lambda_e, lambda_f, lambda_v, lambda_m: the per-atom norm
+    of the magnetic-force error, models with spin). With ``e_scale`` (eV/atom,
     energy_loss "squared") the energy term is the mean of the squared
     energy error per atom over 2 e_scale instead, with ``f_scale`` (eV/Å,
     force_loss "squared") the force term the mean squared force-error norm
     over 2 f_scale."""
-    le, lf, lv = weights
+    le, lf, lv, *lm = weights
     # a batch without labels of a kind has a zero sum there; clamping the
     # count (instead of testing it) keeps the step free of host syncs
     e = t["e_abs"] if e_scale is None else t["e_sq"] / (2.0 * e_scale)
     f = t["f_norm"] if f_scale is None else t["f_sq"] / (2.0 * f_scale)
-    return (le * e / t["n_e"].clamp(min=1.0)
+    loss = (le * e / t["n_e"].clamp(min=1.0)
             + lf * f / t["n_f"].clamp(min=1.0)
             + lv * t["v_abs"] / t["n_v"].clamp(min=1.0))
+    if "m_norm" in t:
+        loss = loss + lm[0] * t["m_norm"] / t["n_m"].clamp(min=1.0)
+    return loss
 
 
 def label_counts(batch, dtype) -> torch.Tensor:
-    """(n_e, n_f, n_v) of a batch, the denominators of :func:`batch_terms`."""
+    """(n_e, n_f, n_v, n_m) of a batch, the denominators of :func:`batch_terms`."""
+    mm = batch.get("mforce_mask")
     return torch.stack([batch["energy_mask"].to(dtype).sum(),
                         batch["force_mask"].to(dtype).sum(),
-                        batch["virial_mask"].to(dtype).sum()])
+                        batch["virial_mask"].to(dtype).sum(),
+                        mm.to(dtype).sum() if mm is not None else batch["natoms"].new_zeros((), dtype=dtype)])
 
 
 @full_fp32()
@@ -495,17 +525,20 @@ def evaluate(efv: EFV, store, batch_size, batch_atoms: int = 0,
              comm: Optional[Comm] = None) -> Dict[str, float]:
     """Unweighted MAE and RMSE of the energy per atom (``E_mae``,
     ``E_rmse``: meV/atom), the force components (``F_*``: meV/Å) and the
-    stress components (``S_*``: GPa). With ``comm`` the ranks share the
+    stress components (``S_*``: GPa), and for a model with spin of the
+    magnetic-force components (``M_*``: meV per Bohr magneton). With ``comm`` the ranks share the
     batches and every rank returns the errors of the whole set."""
-    s = {k: 0.0 for k in ("e", "n_e", "f", "n_f", "s", "n_v", "e_mae", "f_mae", "s_mae")}
+    spin = efv.model.spin is not None
+    s = {k: 0.0 for k in ("e", "n_e", "f", "n_f", "s", "n_v", "e_mae", "f_mae", "s_mae")
+         + (("m", "n_m", "m_mae") if spin else ())}
     lists = batch_lists(store, batch_size, batch_atoms=batch_atoms)
     shard = comm is not None and comm.world > 1
     if shard:
         lists = lists[comm.rank::comm.world]
     for batch in iterate_lists(store, lists):
         with torch.enable_grad():
-            ei, f, v = efv(batch, create_graph=False)
-        t = batch_terms(ei.detach(), f.detach(), v.detach(), batch)
+            ei, f, v, *mf = efv(batch, create_graph=False)
+        t = batch_terms(ei.detach(), f.detach(), v.detach(), batch, *(x.detach() for x in mf))
         for k in s:
             s[k] += t[k].double()           # summed on the device: no sync per batch
     if shard:
@@ -517,18 +550,25 @@ def evaluate(efv: EFV, store, batch_size, batch_atoms: int = 0,
         return (unit * math.sqrt(s[a] / s[n]) if s[n] > 0 else float("nan"))
     def ma(a, n, unit):
         return (unit * s[a] / s[n] if s[n] > 0 else float("nan"))
-    return {"E_mae": ma("e_mae", "n_e", 1000.0), "F_mae": ma("f_mae", "n_f", 1000.0),
-            "S_mae": ma("s_mae", "n_v", EV_A3_TO_GPA), "E_rmse": rm("e", "n_e", 1000.0),
-            "F_rmse": rm("f", "n_f", 1000.0), "S_rmse": rm("s", "n_v", EV_A3_TO_GPA)}
+    out = {"E_mae": ma("e_mae", "n_e", 1000.0), "F_mae": ma("f_mae", "n_f", 1000.0),
+           "S_mae": ma("s_mae", "n_v", EV_A3_TO_GPA), "E_rmse": rm("e", "n_e", 1000.0),
+           "F_rmse": rm("f", "n_f", 1000.0), "S_rmse": rm("s", "n_v", EV_A3_TO_GPA)}
+    if spin:
+        out.update(M_mae=ma("m_mae", "n_m", 1000.0), M_rmse=rm("m", "n_m", 1000.0))
+    return out
 
 
-LOSS_OUT_HEADER = ("# mirap loss.out 3 · MAE: E meV/atom, F meV/Å, S GPa\n"
-                   "# epoch lr loss train_E train_F train_S valid_E valid_F valid_S time_s\n")
+def loss_out_header(spin: bool = False) -> str:
+    cols = ("E", "F", "S") + (("M",) if spin else ())
+    return ("# mirap loss.out 3 · MAE: E meV/atom, F meV/Å, S GPa"
+            + (", M (magnetic force) meV/μB" if spin else "") + "\n# epoch lr loss "
+            + " ".join(f"{s}_{c}" for s in ("train", "valid") for c in cols) + " time_s\n")
 
 
-def loss_out_row(epoch, lr, loss, tr, va, seconds) -> str:
+def loss_out_row(epoch, lr, loss, tr, va, seconds, spin: bool = False) -> str:
+    keys = ("E_mae", "F_mae", "S_mae") + (("M_mae",) if spin else ())
     return (f"{epoch} {lr:.4e} {loss:.6e} "
-            + " ".join(f"{m[k]:.5g}" for m in (tr, va) for k in ("E_mae", "F_mae", "S_mae"))
+            + " ".join(f"{m.get(k, math.nan):.5g}" for m in (tr, va) for k in keys)
             + f" {seconds:.2f}\n")
 
 
@@ -719,8 +759,10 @@ def resolve_device(name: str) -> torch.device:
 def checkpoint(model: MIRAPModel, meta: Optional[Dict] = None) -> Dict:
     """``config`` (resolved), ``state_dict`` and ``meta``: the provenance
     (mirap version and commit, torch, date) and ``meta``'s entries (epoch,
-    score, errors, ...)."""
+    score, errors, ...); with spin also ``spin_range``, the largest moment of
+    every element in the training data."""
     return {"config": dataclasses.asdict(model.cfg), "state_dict": model.state_dict(),
+            **({} if model.spin is None else {"spin_range": model.spin.range}),
             "meta": {**report.run_meta(), **(meta or {})}}
 
 
@@ -792,6 +834,8 @@ def load_model(path, device="cpu", dtype=torch.float32) -> MIRAPModel:
     ck = torch.load(path, map_location=device, weights_only=False)
     model = MIRAPModel(MIRAPConfig.from_dict(ck["config"]), dtype=dtype).to(device)
     model.load_state_dict(ck["state_dict"])
+    if model.spin is not None:
+        model.spin.range = ck.get("spin_range")
     ensure_triton_runtime(device)
     if model.xnet is not None and torch.device(device).type == "cuda":
         # the fused edge operations (second derivatives kept exact): the plain
@@ -818,7 +862,7 @@ def write_lammps_model(final_path: str, out_dir: str) -> Tuple[str, List[str]]:
     from .envelope import check
     from .export import export_mirap
     export_mirap(model, os.path.join(out_dir, LAMMPS_FILE), None)
-    return LAMMPS_FILE, check(model)
+    return LAMMPS_FILE, check(model) if model.spin is None else []      # (moments: for MDAPY only)
 
 
 # ---------------------------------------------------------------------------
@@ -827,16 +871,60 @@ def write_lammps_model(final_path: str, out_dir: str) -> Tuple[str, List[str]]:
 def init_checkpoint(path: str, cfg: Optional[MIRAPConfig], what: str = "init_from"):
     """(config, checkpoint) of ``init_from`` (or of the training state of
     ``resume``). The model section of the input may be omitted; if given, it
-    must be the checkpoint's architecture."""
+    must be the checkpoint's architecture, or for ``init_from`` that plus
+    ``spin`` (:func:`load_without_spin`)."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
     ck_cfg = MIRAPConfig.from_dict(ck["config"])
     if cfg is not None:
         a, b = (dataclasses.asdict(resolve_config(c)) for c in (cfg, ck_cfg))
         diff = sorted(k for k in a if a[k] != b[k])
+        if diff == ["spin"] and ck_cfg.spin is None and what == "init_from":
+            return dataclasses.replace(ck_cfg, spin=a["spin"]), ck
         if diff:
             raise ValueError(f"{what} {path}: the model section differs from the "
                              f"checkpoint's config in {diff}; omit the model section")
     return ck_cfg, ck
+
+
+def trained_spin_range(store, state: Optional[Dict], ck: Optional[Dict]) -> Optional[List[float]]:
+    """The largest moment of every element that a run's model has seen: that of
+    the training data, with the data of the checkpoint it starts from (``ck``)
+    or that of the run it resumes (``state``). None: a model with spin whose
+    checkpoint does not tell."""
+    if state is not None and "spin_range" in state:
+        return state["spin_range"]
+    new = store.spin_range()
+    if ck is None or MIRAPConfig.from_dict(ck["config"]).spin is None:
+        return new
+    old = ck.get("spin_range")
+    return None if old is None else [max(a, b) for a, b in zip(old, new)]
+
+
+@torch.no_grad()
+def load_without_spin(model: MIRAPModel, sd: Dict, batches):
+    """The weights ``sd`` of a model without spin into ``model``, the same
+    architecture with spin: the weights of the spin features, in the fitting
+    net and in the message layers, are zero, so the energy is the loaded
+    model's whatever the moments, and the features' scaling comes from
+    ``batches``."""
+    D, D0 = model.dim, model.dim_geometry
+    model.calibrate(batches)
+    new = model.state_dict()
+    for k, v in sd.items():
+        if new[k].shape == v.shape:
+            new[k].copy_(v)
+            continue
+        if k in ("q_mean", "q_inv_std"):
+            new[k][:D0] = v
+        elif k == "lin_w" or k == "w_hidden.0" or k.endswith(".w_h1"):
+            # inputs: the descriptor (D), then the message features and the
+            # type embedding. lin_w (T, inputs), the others (..., inputs, H)
+            a, b = (new[k], v) if k == "lin_w" else (new[k].mT, v.mT)
+            a.zero_()
+            a[..., :D0] = b[..., :D0]
+            a[..., D:] = b[..., D0:]
+        else:
+            raise ValueError(f"{k}: {tuple(v.shape)} in the checkpoint, {tuple(new[k].shape)} in the model")
 
 
 @torch.no_grad()
@@ -922,7 +1010,8 @@ def calibration_batches(store, tc: TrainConfig):
     return iter_collated(store, lists)
 
 
-def xyz_arrays(tc: TrainConfig, type_names: Sequence[str], comm, log=print) -> Dict[str, str]:
+def xyz_arrays(tc: TrainConfig, type_names: Sequence[str], comm, log=print,
+               spin: bool = False) -> Dict[str, str]:
     """The xyz datasets of ``tc`` as array directories in ``<out_dir>/arrays``:
     ``train``, ``valid`` (``valid_xyz``, or the ``valid_ratio`` split of
     ``train_xyz``) and ``test``.
@@ -945,7 +1034,7 @@ def xyz_arrays(tc: TrainConfig, type_names: Sequence[str], comm, log=print) -> D
             st = os.stat(src)
             key = {"source": os.path.abspath(src), "size": st.st_size,
                    "mtime_ns": st.st_mtime_ns, "type_names": list(type_names),
-                   "energy_key": tc.energy_key, "part": part,
+                   "energy_key": tc.energy_key, "part": part, **({"spin": True} if spin else {}),
                    **(split if part != "all" else {})}
             meta_path = os.path.join(out[name], "meta.json")
             if os.path.exists(meta_path) and json.load(open(meta_path)).get("xyz") == key:
@@ -1117,7 +1206,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     # xyz files on the array path: converted once, then read as arrays
     from_xyz = not array_input
     if from_xyz:
-        paths = xyz_arrays(tc, cfg.type_names, comm, log)
+        paths = xyz_arrays(tc, cfg.type_names, comm, log, cfg.spin is not None)
         tc = dataclasses.replace(tc, train_arrays=paths["train"],
                                  valid_arrays=paths.get("valid"),
                                  test_arrays=paths.get("test"))
@@ -1198,6 +1287,11 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     model = MIRAPModel(cfg, dtype=dtype).to(device)
     if model.xnet is not None:
         model.xnet.fused(tc.fused and device.type == "cuda", hessian=False)
+    if model.spin is not None:
+        model.spin.range = trained_spin_range(store, state, ck)
+        if model.spin.range is not None:
+            log("spin    largest moments of the training data (μB): "
+                + " ".join(f"{n} {m:.2f}" for n, m in zip(cfg.type_names, model.spin.range)))
     if state is not None:
         model.load_state_dict(state["state_dict"])
         log(f"resume  {state_path} after epoch {state['epoch']} of {tc.epochs} "
@@ -1206,9 +1300,14 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
         fit_energy_reference(model, store)
         model.calibrate(calibration_batches(store, tc))
     else:
-        model.load_state_dict(ck["state_dict"])
+        grafted = cfg.spin is not None and MIRAPConfig.from_dict(ck["config"]).spin is None
+        if grafted:
+            load_without_spin(model, ck["state_dict"], calibration_batches(store, tc))
+        else:
+            model.load_state_dict(ck["state_dict"])
         ck = None
-        log(f"init    from {tc.init_from}")
+        log(f"init    from {tc.init_from}" + (" (without spin: the spin features start with zero weights)"
+                                              if grafted else ""))
         if tc.init_scaling == "recalibrate":
             old = (model.q_mean.clone(), model.q_inv_std.clone())
             model.calibrate(calibration_batches(store, tc))
@@ -1254,7 +1353,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
            else f"{tc.batch_size} frame" + ("s" if tc.batch_size > 1 else ""))
         + f" per step · lr {tc.lr:.1e} → {tc.lr_min:.1e} (warmup "
         f"{report.n(round(tc.warmup_epochs * steps_per_epoch))} steps)"
-        + f" · λ E/F/V {tc.lambda_e:g}/{tc.lambda_f:g}/{tc.lambda_v:g}")
+        + (f" · λ E/F/V {tc.lambda_e:g}/{tc.lambda_f:g}/{tc.lambda_v:g}" if model.spin is None else
+           f" · λ E/F/V/M {tc.lambda_e:g}/{tc.lambda_f:g}/{tc.lambda_v:g}/{tc.lambda_m:g}"))
     log("        energy references: least squares on the epoch's residuals after each epoch; "
         "the final model's: an L1 refit on every training frame")
     if comm.world > 1:
@@ -1280,7 +1380,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
     log_path = os.path.join(tc.out_dir, "loss.out")
     if comm.main and state is None:
         with open(log_path, "w") as f:
-            f.write(LOSS_OUT_HEADER)
+            f.write(loss_out_header(model.spin is not None))
     elif comm.main:                               # the rows up to the state's epoch
         with open(log_path) as f:
             rows = [r for r in f if r.startswith("#") or int(r.split()[0]) <= state["epoch"]]
@@ -1330,9 +1430,9 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                f"{report.n(total)}" if stage2_step is not None else ""))
 
     def weights_at(s):
-        """(lambda_e, lambda_f, lambda_v) of step ``s`` (the second stage's energy weight)."""
+        """(lambda_e, lambda_f, lambda_v, lambda_m) of step ``s`` (the second stage's energy weight)."""
         f = tc.stage2_energy_factor if stage2_step is not None and s >= stage2_step else 1.0
-        return (tc.lambda_e * f, tc.lambda_f, tc.lambda_v)
+        return (tc.lambda_e * f, tc.lambda_f, tc.lambda_v, tc.lambda_m)
     progress = (report.Progress(sys.stdout.isatty(), log)
                 if tc.log_every and comm.main else None)
     if progress is not None and progress.tty:
@@ -1341,7 +1441,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
         def log(*args, **kwargs):           # the progress line is wiped first
             progress.clear()
             log_lines(*args, **kwargs)
-    table = report.EpochTable(log)
+    table = report.EpochTable(log, spin=model.spin is not None)
     # tests: a simulated out-of-memory in every micro-batch of more than MIRAP_TEST_OOM_ATOMS atoms (on
     # the ranks MIRAP_TEST_OOM_RANKS, comma-separated; all if unset)
     oom_atoms = int(os.environ.get("MIRAP_TEST_OOM_ATOMS") or 0)
@@ -1370,9 +1470,9 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             if oom_here and int(batch["natoms"].sum()) > oom_atoms:
                 raise torch.OutOfMemoryError(f"simulated: a micro-batch of more than {oom_atoms} atoms "
                                              "(MIRAP_TEST_OOM_ATOMS)")
-            ei, fo, vi = efv(batch, create_graph=True)
+            ei, fo, vi, *mf = efv(batch, create_graph=True)
             shift.add(ei.detach(), batch)
-            terms = batch_terms(ei, fo, vi, batch)
+            terms = batch_terms(ei, fo, vi, batch, *mf)
             e_sum = e_sum + terms["e_abs"].detach()
             e_n = e_n + terms["n_e"]
             f_sum = f_sum + terms["f_norm"].detach()
@@ -1382,7 +1482,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             if f_squared and f_scale is None:
                 f_scale = (terms["f_norm"].detach() / terms["n_f"].clamp(min=1.0)).clamp(min=F_SCALE_MIN)
             if counts is not None:
-                terms.update(n_e=counts[0], n_f=counts[1], n_v=counts[2])
+                terms.update(n_e=counts[0], n_f=counts[1], n_v=counts[2], n_m=counts[3])
             part = loss_from_terms(terms, weights, e_scale if squared else None,
                                    f_scale if f_squared else None)
             part.backward()                   # summed into .grad over the micro-batches
@@ -1419,7 +1519,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                 # the loss is normalised by the label counts of the global batch
                 # (all ranks, all micro-batches)
                 counts = sum((label_counts(b, dtype) for b in group if b is not None),
-                             torch.zeros(3, dtype=dtype, device=device))
+                             torch.zeros(4, dtype=dtype, device=device))
                 if comm.world > 1:
                     comm.sum_(counts)
             opt.zero_grad(set_to_none=True)
@@ -1460,7 +1560,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                     group = next(step_groups(iterate_steps(store, micro_lists([lists[i]], natoms, accum)), accum))
                     if counts is None:            # (one process, one batch until now)
                         counts = sum((label_counts(b, dtype) for b in group if b is not None),
-                                     torch.zeros(3, dtype=dtype, device=device))
+                                     torch.zeros(4, dtype=dtype, device=device))
                     groups.close()
                     groups = epoch_groups(i + 1)
                     if gpu_bytes:
@@ -1558,7 +1658,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             if comm.main:
                 with open(log_path, "a") as f:
                     f.write(loss_out_row(epoch, lr_at(step - 1), loss_sum / steps_per_epoch,
-                                         tr, va, dt))
+                                         tr, va, dt, model.spin is not None))
         if comm.main and tc.checkpoint_every and (epoch % tc.checkpoint_every == 0
                                                   or epoch == tc.epochs or out_of_time):
             save_state(os.path.join(tc.out_dir, CHECKPOINT_FILE), model, opt,
@@ -1631,7 +1731,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             md_files = [md]
             style = "mliap unified" if md == MLIAP_FILE else "mirap/kk"
             log(f"lammps  {md}: pair_style {style}" + (
-                f" (generic readout kernels: {'; '.join(why)})" if why else ""))
+                f" (generic readout kernels: {'; '.join(why)})" if why else "")
+                if model.spin is None else f"mdapy   {md}: calculator MIRAP (LAMMPS has no magnetic moments)")
         except Exception as e:      # noqa: BLE001 (reported, the training result stands)
             md_error = f"{type(e).__name__}: {e}"
             log(f"lammps  no LAMMPS file written ({md_error}); "
@@ -1647,7 +1748,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             "files": files, "lammps_error": md_error,
             "frames": {k: int(st.n) for k, st in sets.items()},
             "atoms": {k: int(store_atom_count(st)) for k, st in sets.items()},
-            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa"},
+            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa",
+                                     **({"M": "meV/μB"} if any("M_mae" in e for e in res.values()) else {})},
             "energy_references": dict(zip(model.cfg.type_names, model.e_ref.detach().double().cpu().tolist())),
             "seed": tc.seed, **report.run_meta()})
     comm.close()

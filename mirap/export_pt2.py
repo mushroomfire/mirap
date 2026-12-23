@@ -30,6 +30,19 @@ of an MPI rank followed by their ghost copies),
 - LAMMPS adds F_i += dE/dr_ij and F_j -= dE/dr_ij and the virial
   -sum r_ij (x) dE/dr_ij.
 
+``--mdapy`` writes the package for MDAPY's ``Torch`` calculator instead, which
+computes the owned atoms and the ghosts of a process whole:
+
+    (r_ij (P, 3), i (P,), j (P,), types (N,)[, magmoms (N, 3)])
+        -> (E_i (N,), dE/dr_ij (P, 3)[, dE/dm (N, 3)])
+
+with every pair within the largest cutoff in both lists of the model (each
+envelope vanishes beyond its own cutoff, so the others add exact zeros), the
+gradient that of the sum of all E_i, no exchange, the ZBL term included, and
+with spin the magnetic moments (Bohr magneton) and the derivative of the
+energy with them; the metadata gives the elements, the cutoff, the reach (the
+cutoff and those of the message layers), the dtype and ``magnetic``.
+
 The energy and its derivative are traced together (``make_fx`` through
 ``torch.autograd.grad``, the force graph of the trainer), exported with
 dynamic numbers of atoms and pairs (``torch.export``) and compiled with
@@ -41,7 +54,7 @@ time). The package's metadata holds the elements, the cutoffs, the input
 layout and the width of the exchanged rows.
 
     mirap export_pt2 MODEL.pt OUT.pt2 [--composition El ...] [--device cuda|cpu]
-                               [--dtype float32|float64] [--no-fused] [--recompute]
+                               [--dtype float32|float64] [--no-fused] [--recompute] [--mdapy]
 """
 
 import contextlib
@@ -101,6 +114,8 @@ ghost_exchange.register_autograd(lambda ctx, g: ghost_reverse(g))
 def pair_function(model: MIRAPModel) -> Callable:
     """The traced function: ``(rij, pi, pj, types, own, rad, ang[, x])`` ->
     (E_i, dE/dr_ij) (see the module docstring)."""
+    if model.spin is not None:
+        raise NotImplementedError("mirap export_pt2: no magnetic moments yet (a model with spin)")
     xsub = model.x_subset
     exchange = ghost_exchange if (model.mp is not None or model.xnet is not None) else None
 
@@ -118,6 +133,47 @@ def pair_function(model: MIRAPModel) -> Callable:
             g = g.index_add(0, ang, g_zbl.to(g.dtype))
         return ei, g
     return fn
+
+
+def mdapy_function(model: MIRAPModel) -> Callable:
+    """The traced function of MDAPY's ``Torch``: ``(rij, i, j, types[,
+    magmoms])`` -> (E_i, dE/dr_ij[, dE/dm]) (see the module docstring)."""
+    spin = model.spin is not None
+
+    def fn(rij, pi, pj, types, *m):
+        rij = rij.detach().requires_grad_(True)
+        wrt = [rij]
+        spins = None
+        if spin:
+            spins = m[0].detach().requires_grad_(True)
+            wrt.append(spins)
+        ei = model(rij, rij, pi, pj, pi, pj, types, spins=spins)
+        grads = torch.autograd.grad(ei.sum(), wrt)
+        ei, g = ei.detach(), grads[0]
+        if model.has_zbl:
+            e_zbl, g_zbl = model.zbl_pair(types, pi, pj, rij.detach())
+            ei = ei.index_add(0, pi, e_zbl.to(ei.dtype))
+            g = g + g_zbl.to(g.dtype)
+        return (ei, g, grads[1]) if spin else (ei, g)
+    return fn
+
+
+def mdapy_reach(model: MIRAPModel) -> float:
+    """How far the energy of an atom reaches: the largest cutoff and those of
+    the message layers (MIRAP-X: its cutoff for each layer)."""
+    rc = max(model.rc_radial, model.rc_angular)
+    if model.xnet is not None:
+        return rc + len(model.xnet.layers) * model.xnet.rc
+    return rc + sum(layer.rc for layer in model.mp_stack)
+
+
+def mdapy_metadata(model: MIRAPModel, dtype) -> dict:
+    return {"elements": " ".join(model.cfg.type_names),
+            "cutoff": repr(max(model.rc_radial, model.rc_angular)),
+            "reach": repr(mdapy_reach(model)),
+            "dtype": str(dtype).replace("torch.", ""),
+            "magnetic": "1" if model.spin is not None else "0",
+            "model": FORMAT}
 
 
 def _primes(avoid: set, k: int):
@@ -148,6 +204,30 @@ def sample_inputs(model: MIRAPModel, device, dtype):
     if model.x_subset:
         args.append(torch.randperm(pa, generator=g)[:px].sort().values)
     return [a.to(device) for a in args]
+
+
+def mdapy_sample_inputs(model: MIRAPModel, device, dtype):
+    """Tracing inputs of :func:`mdapy_function`: prime, distinct counts."""
+    dims = {int(s) for p in model.parameters() for s in p.shape}
+    n, p = _primes(dims, 2)
+    g = torch.Generator().manual_seed(0)
+    v = torch.randn(p, 3, generator=g, dtype=torch.float64)
+    v = v / v.norm(dim=1, keepdim=True) * (1.0 + torch.rand(p, 1, generator=g, dtype=torch.float64)
+                                           * (0.9 * min(model.rc_radial, model.rc_angular) - 1.0))
+    args = [v.to(dtype), torch.randint(0, n, (p,), generator=g), torch.randint(0, n, (p,), generator=g),
+            torch.arange(n) % model.num_types]
+    if model.spin is not None:
+        args.append((2.0 * torch.randn(n, 3, generator=g, dtype=torch.float64)).to(dtype))
+    return [a.to(device) for a in args]
+
+
+def mdapy_dynamic_shapes(model: MIRAPModel):
+    from torch.export import Dim
+    n, p = Dim("n_atoms", min=1), Dim("n_pairs", min=0)
+    shapes = [{0: p}, {0: p}, {0: p}, {0: n}]
+    if model.spin is not None:
+        shapes.append({0: n})
+    return tuple(shapes)
 
 
 def dynamic_shapes(model: MIRAPModel):
@@ -219,48 +299,57 @@ def _no_opt_einsum():
         torch.backends.opt_einsum.enabled = saved
 
 
-def trace(m: MIRAPModel, dtype, dense: bool = False):
+def trace(m: MIRAPModel, dtype, dense: bool = False, mdapy: bool = False):
     """The pair function of a prepared model traced with symbolic sizes on
     the CPU (make_fx with real inputs is fragile on CUDA; the graph is moved
     after), and its sample inputs. ``dense``: the edge rotations as dense
-    products (CPU packages)."""
+    products (CPU packages); ``mdapy``: the function of MDAPY's ``Torch``."""
     from torch.fx.experimental.proxy_tensor import make_fx
 
     from .xfused import compiled_ops
 
-    args = sample_inputs(m, "cpu", dtype)
+    args = (mdapy_sample_inputs if mdapy else sample_inputs)(m, "cpu", dtype)
+    fn = (mdapy_function if mdapy else pair_function)(m)
     # (the fused edge operations as triton_ops: AOTInductor compiles their kernels into the package)
     with (_dense_rotations() if dense else contextlib.nullcontext()), _no_opt_einsum(), compiled_ops():
-        gm = make_fx(pair_function(m), tracing_mode="symbolic", _allow_non_fake_inputs=True)(*args)
+        gm = make_fx(fn, tracing_mode="symbolic", _allow_non_fake_inputs=True)(*args)
     return gm, args
 
 
-def program(m: MIRAPModel, gm, args):
+def program(m: MIRAPModel, gm, args, mdapy: bool = False):
     """The exported program of a traced pair function (dynamic numbers of
     atoms and pairs)."""
-    return torch.export.export(gm, tuple(args), dynamic_shapes=dynamic_shapes(m), strict=False,
+    shapes = mdapy_dynamic_shapes(m) if mdapy else dynamic_shapes(m)
+    return torch.export.export(gm, tuple(args), dynamic_shapes=shapes, strict=False,
                                prefer_deferred_runtime_asserts_over_guards=True)
 
 
 def export(model: MIRAPModel, path: str, composition=None, device="cuda", dtype=torch.float32,
-           fused: bool = True, recompute: bool = False, inductor_configs: Optional[dict] = None) -> str:
+           fused: bool = True, recompute: bool = False, inductor_configs: Optional[dict] = None,
+           mdapy: bool = False) -> str:
     """Trace, export and compile ``model`` into the package ``path`` (the
-    fused edge operations on a GPU only)."""
+    fused edge operations on a GPU only); ``mdapy``: the package of MDAPY's
+    ``Torch`` calculator."""
+    if model.spin is not None and not mdapy:
+        raise NotImplementedError("mirap export_pt2: a model with spin goes to MDAPY only (--mdapy)")
     m = prepare(model, composition, dtype, "cpu", fused and str(device) != "cpu", recompute)
-    gm, args = trace(m, dtype, dense=str(device) == "cpu")
-    ep = program(m, gm, args)
+    gm, args = trace(m, dtype, dense=str(device) == "cpu", mdapy=mdapy)
+    ep = program(m, gm, args, mdapy)
     if str(device) != "cpu":
         from torch.export.passes import move_to_device_pass
         ep = move_to_device_pass(ep, torch.device(device))
     # the widest per-atom rows the exchange passes (LAMMPS sizes its buffers by it)
     ops = (torch.ops.mirap.ghost_exchange.default, torch.ops.mirap.ghost_reverse.default)
     width = max([int(n.meta["val"].shape[1]) for n in gm.graph.nodes if n.target in ops] + [0])
-    configs = {"aot_inductor.metadata": metadata(m, dtype, width)}
+    configs = {"aot_inductor.metadata": mdapy_metadata(m, dtype) if mdapy else metadata(m, dtype, width)}
     if m.xnet is not None:              # see mirap.common.compiled_autograd.inductor_options
         configs["inplace_buffers"] = False
-    if str(device) == "cpu":
-        # Inductor's vectorised C++ for this graph does not compile (torch 2.11, clang, float64)
-        configs["cpp.simdlen"] = 1
+    # Inductor's vectorised C++ for this graph does not compile (torch 2.11, clang, float64), and
+    # older compilers do not know the -march of newer processors (gcc 11, Grace); the C++ of a GPU
+    # package is its wrapper alone
+    configs["cpp.simdlen"] = 1
+    # the threads of the run (torch.set_num_threads), not a number fixed at compile
+    configs["cpp.dynamic_threads"] = True
     configs.update(inductor_configs or {})
     return torch._inductor.aoti_compile_and_package(ep, package_path=path, inductor_configs=configs)
 
@@ -280,15 +369,17 @@ def main(argv=None):
             k = argv.index(key)
             opts[key] = argv[k + 1]
             argv = argv[:k] + argv[k + 2:]
-    fused, recompute = "--no-fused" not in argv, "--recompute" in argv
-    argv = [a for a in argv if a not in ("--no-fused", "--recompute")]
+    fused, recompute, mdapy = "--no-fused" not in argv, "--recompute" in argv, "--mdapy" in argv
+    argv = [a for a in argv if a not in ("--no-fused", "--recompute", "--mdapy")]
     if len(argv) != 2:
         raise SystemExit("usage: mirap export_pt2 MODEL.pt OUT.pt2 [--composition El ...] "
-                         "[--device cuda|cpu] [--dtype float32|float64] [--no-fused] [--recompute]")
+                         "[--device cuda|cpu] [--dtype float32|float64] [--no-fused] [--recompute] "
+                         "[--mdapy]")
     dtype = {"float32": torch.float32, "float64": torch.float64}[opts["--dtype"]]
     out = export(load_model(argv[0], dtype=torch.float64), argv[1], comp, opts["--device"], dtype, fused,
-                 recompute)
-    print(f"{out}: AOTInductor package for {opts['--device']}, {opts['--dtype']}")
+                 recompute, mdapy=mdapy)
+    target = "MDAPY's Torch" if mdapy else "LAMMPS"
+    print(f"{out}: AOTInductor package of {target} for {opts['--device']}, {opts['--dtype']}")
 
 
 if __name__ == "__main__":

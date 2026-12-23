@@ -50,8 +50,9 @@ def features(model: MIRAPModel, batch: Dict) -> Tuple[torch.Tensor, torch.Tensor
     (N, H) last hidden layer, computed as :meth:`MIRAPModel.forward` does."""
     geom = geometry_args(batch)[:6]
     types = batch["atom_types"]
-    sums = model.scatter_terms(*model.pair_terms(*geom, types))
-    x = (model.descriptor_from_sums(sums, types) - model.q_mean) * model.q_inv_std
+    spins = batch.get("magmoms")
+    sums = model.scatter_terms(*model.pair_terms(*geom, types, spins))
+    x = (model.descriptor_from_sums(sums, types, spins) - model.q_mean) * model.q_inv_std
     if model.xnet is not None:
         xg = (geom[1], geom[4], geom[5])
         if model.x_subset:
