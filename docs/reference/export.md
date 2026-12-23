@@ -23,9 +23,12 @@ compressed, as the released models are. The pair style and
 `mirap.export.read_mirap` read such files as they are
 ([Molecular dynamics](../md/index.md)).
 
-MIRAP-X has no model-file format; use [`.pt2`](#the-pytorch-model-in-c-pt2) or
-[ML-IAP](../md/mirap-x.md#ml-iap). The command also prints a note when the
-model lies outside the envelope of `pair_style mirap/kk` (generic kernels).
+The model file of MIRAP-X (`mirap 6`) is for
+[MDAPY's calculator `MIRAP`](../md/mdapy.md#mirap-x): `pair_style mirap/kk` does not
+read it. In LAMMPS X runs through [ML-IAP](../md/mirap-x.md#ml-iap) or
+[`.pt2`](#the-pytorch-model-in-c-pt2). For the other models the command prints a
+note when the model lies outside the envelope of `pair_style mirap/kk` (generic
+kernels).
 
 The same from Python:
 
@@ -125,6 +128,13 @@ of the ghosts go back to the owners by a reverse communication before the
 backward pass of the layer below. `kokkos/tools/gen_atom.py` also generates the
 readout of the message layers (one per distinct layer program).
 
+## MIRAP-X
+
+`mirap export` writes a model with MIRAP-X layers as a `mirap 6` file, with the
+same options: `--elements`, `--composition` and compressed names. The element
+embedding of the layers becomes biases per element; composition experts, ZBL and
+its takeover are as in the other files.
+
 ## Checking an exported file
 
 `mirap.export.read_mirap(path)` parses a model file, and
@@ -133,8 +143,8 @@ exactly the way the kernel computes. This is the reference the kernel is
 tested against:
 
 - `tests/test_export.py` checks that the file reproduces the model's
-  energies and forces, `tests/test_export_mp.py` the same for
-  message-passing models;
+  energies and forces, `tests/test_export_mp.py` and `tests/test_export_x.py`
+  the same for message-passing models and MIRAP-X;
 - `kokkos/check/check_lammps.py` checks LAMMPS against the file
   ([Installation § Check the build](../installation.md#3-check-the-build)).
 

@@ -5,7 +5,7 @@
 """MIRAP-X (mirap/xnet.py, mirap/so2.py): edge frames and
 Wigner matrices, frame independence of the SO(2) maps, O(3) invariance,
 exact forces and virials, the force-loss gradient, the compiled path,
-checkpoints, MoLE, the MD calculator, training, export and the config."""
+checkpoints, MoLE, the MD calculator, training and the config."""
 
 import os
 
@@ -784,11 +784,8 @@ def test_short_training_runs(tmp_path, compile_):
     assert mliap.element_types == list(TYPES) and not (tmp_path / "mirap.txt").exists()
 
 
-def test_export_refuses_and_invalid_configs_fail(frames, tmp_path):
-    from mirap.export import export_mirap
+def test_invalid_configs_fail(frames):
     model, _ = _setup(frames, **VARIANTS["x"])
-    with pytest.raises(NotImplementedError, match="MIRAP-X"):
-        export_mirap(model, str(tmp_path / "x.txt"))
     bad = [dict(xnet=dict(X, heads=3)), dict(xnet=dict(X, l_max=0)), dict(xnet=dict(X, m_max=3)),
            dict(xnet=dict(X, cutoff=4.5)), dict(xnet=dict(X, foo=1)), dict(xnet=dict(X, envelope="x")),
            dict(xnet=X, mp=dict(channels=4, l_max=1))]

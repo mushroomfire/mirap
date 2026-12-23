@@ -7,12 +7,13 @@ thermal conductivity and more. It has two calculators for them:
 
 | | `MIRAP` | [`Torch`](#every-model-through-pytorch) |
 |---|---|---|
-| models | S, M, L, XL and the models you train with these or other local and message-passing architectures | all, X included |
+| models | S, M, L, XL and the models you train with these or other local and message-passing architectures; [X](#mirap-x) on a GPU | all, X included |
 | reads | the model file of `mirap/kk` (`mirap.txt`, plain or compressed) | a package that `mirap export_pt2` compiles |
 | kernels | MDAPY's own, without PyTorch; the whole step on the GPU | the PyTorch model, compiled; the steps of the dynamics on the CPU |
 | MDAPY | 2.3.1 or newer | 2.4.0a2 or newer |
 
-Take `MIRAP` for every model it runs: it is faster. `Torch` is for X.
+Take `MIRAP` for every model it runs: it is faster. `Torch` is for X on a CPU, or with
+an MDAPY that does not read its model file yet.
 
 ## Install
 
@@ -144,6 +145,25 @@ The input of the fitting net for each atom, as `mirap descriptor --level fit`
 ([Descriptors](../tutorials/active-learning.md#descriptors)). MDAPY's analyses of descriptors take
 them, e.g. to choose frames for training.
 
+## MIRAP-X
+
+A model with MIRAP-X layers has a model file too, which `mirap export` writes from its
+checkpoint:
+
+```bash
+mirap export mirap-x-omat.pt mirap-x-omat.txt.xz
+```
+
+```python
+potential = MIRAP("mirap-x-omat.txt.xz", device="cuda")
+```
+
+It needs an NVIDIA GPU and an MDAPY newer than 2.4.0a2, whose kernels are made for the
+size of the preset `"X"`: 64 channels, `l_max` 4 and 4 heads, with any number of layers.
+Composition experts are merged for the system, as for the other models. `descriptors`
+and the per-atom virials of the heat flux are not available. Everything else, and every
+other size, runs through `Torch`:
+
 ## Every model through PyTorch
 
 `mirap export_pt2 --mdapy` compiles a model of any kind, X included, into a package for
@@ -201,7 +221,7 @@ on the CPU or one GPU. `pair_style mirap/kk` does not run them.
 
 | | `pair_style mirap/kk` | MDAPY `MIRAP` | MDAPY `Torch` | ASE `MIRAPMDCalculator` |
 |---|---|---|---|---|
-| models | S, M, L, XL and own models (not X), without magnetic moments | S, M, L, XL and own models (not X) | all, X included | all, X included, without magnetic moments |
+| models | S, M, L, XL and own models (not X), without magnetic moments | S, M, L, XL and own models; X on a GPU | all, X included | all, X included, without magnetic moments |
 | hardware | NVIDIA and AMD GPUs, CPUs; many GPUs | CPUs, NVIDIA GPUs; many GPUs | CPUs, a GPU | CPUs, one GPU |
 | precision | float32 | mixed or double (GPU), double (CPU) | float32 or float64 | float32 (MD) or float64 |
 | needs | LAMMPS built with the mirap sources | MDAPY 2.3.1 or newer (magnetic moments: 2.4.0a2) | MDAPY 2.4.0a2 or newer, PyTorch | mirap, PyTorch, ASE |

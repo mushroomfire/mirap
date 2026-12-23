@@ -102,8 +102,8 @@ models with message layers (announced by `message_layers`).
 ## Models with magnetic moments
 
 A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) has the
-header `mirap 5` and these further keywords. The Python reader takes both
-headers; the LAMMPS pair style reads `mirap 4` only and refuses the file.
+header `mirap 5` and these further keywords. The Python reader and MDAPY take
+every header; the LAMMPS pair style reads `mirap 4` only and refuses the file.
 
 ```text
 mirap 5                               instead of `mirap 4`: moments are an input
@@ -129,3 +129,31 @@ features n_blocks                     the last block (after norm):
 The input is the moment $\mathbf m_i$ of every atom (μB), the output besides the
 forces $-\partial E/\partial\mathbf m_i$ (eV/μB). The spin features are given term by
 term in the docstring of `mirap/export.py`.
+
+## MIRAP-X
+
+A model with [`xnet`](../guide/input-parameters.md#mirap-x-xnet) has the header
+`mirap 6`. Its equivariant layers follow `q_inv_std`:
+
+```text
+mirap 6                               instead of `mirap 4`
+..
+q_inv_std ..
+equivariant C L M n K H h F           channels, degree, orders m <= M, layers, basis size,
+                                      width of the edge embedding, heads, hidden width of
+                                      the feed-forward net
+cutoff r_X                            the layers see the angular pairs with r < r_X
+init C*D + T*C numbers                W, b per element
+paths n                               products of degrees l1, l2 -> l3
+  l1 l2 l3 nnz                        + nnz rows: a b k g
+layer k                               (k = 1..n) the numbers of the layer, in the order of
+                                      the docstring of `mirap/export.py`
+out (L+1)*C numbers                   scales of the last norm
+experts ..                            or fitting: D_fit = D + C
+```
+
+The matrices of these layers are stored `[out][in]`, unlike those of the fitting
+net, and all numbers of the file have 17 significant digits. The docstring of
+`mirap/export.py` lists the blocks of a layer and its equations;
+`mirap.export.energy_from_file` evaluates them. There are no message layers and
+no magnetic moments in such a file.

@@ -3,8 +3,9 @@
 # If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 """
-Export a trained MIRAP model to the text file read by the MD kernel
-(``pair_style mirap/kk``), and a reference evaluator of that file.
+Export a trained MIRAP model to the text file read by the MD kernels
+(``pair_style mirap/kk``; MDAPY's calculator ``MIRAP``), and a reference
+evaluator of that file.
 
 **Compression.** Every radial amplitude of a trained model is, per neighbour
 element b, a fixed Chebyshev expansion
@@ -82,8 +83,8 @@ b = Σ_k α_k b_k (:func:`merge_experts`) give the plain net of a composition.
 The envelope is the cosine one, χ(r) = ½ (cos(π r / r_c) + 1), with the
 angular amplitudes χ Σ_k C_kc f_k. The moments are normalised by the
 coordination, A_0 / sqrt(Σ_j χ² + 1/4) (radial list) and X / sqrt(Σ_j χ² + 1/4)
-(angular list). The header is ``mirap 5`` for models with magnetic moments (below);
-any other is refused.
+(angular list). The header is ``mirap 5`` for models with magnetic moments and
+``mirap 6`` for MIRAP-X (both below); any other is refused.
 
 **Message-passing layers** (MIRAP-MP, ``mirap/mp.py``): a model with message
 layers has them between ``q_inv_std`` and ``fitting``:
@@ -166,6 +167,50 @@ the directions the true r. ``mirap 5`` always has the spin keywords and one
 The numbers have 17 significant digits (``mirap 4``: 11). With message layers
 the spin features are among their inputs, so -dE/dm reaches as far as the
 forces do.
+
+**MIRAP-X** (a model with ``xnet``, mirap/xnet.py): the header is ``mirap 6``, and
+the equivariant layers stand between ``q_inv_std`` and ``experts`` / ``fitting``:
+
+    equivariant C L M n K H h F           channels, degree, orders m <= M of the maps, layers,
+                                          basis size, width of the edge embedding, attention
+                                          heads, hidden width of the feed-forward net
+    cutoff r_X                            of the angular pairs, those with r < r_X
+    init W (C*D), b (T*C)                 h^0 = W q̂ + b_t
+    paths n                               the products h^l1 ⊗ h^l2 -> l3, each a row
+      l1 l2 l3 nnz, then nnz times a b k g
+    layer k                               (k = 1..n) its numbers, in this order:
+      radial W (H*K), b_i (T*H), b_j (T*H)          e = silu(W f + b_i[t_i] + b_j[t_j])
+      gains W ((L+1)*2C*H), b ((L+1)*2C)            per degree and input channel
+      attention W_e (H*H), W_i (H*C), W_j (H*C), b (H), then W (h*H), b (h)
+                                                    α = σ(W silu(W_e e + W_i s_i + W_j s_j + b) + b')
+      maps W_m, m = 0..M ((L+1-m)*C * (L+1-m)*2C)   one per order, on +m and on -m
+      mix W_l, l = 0..L (C*C), b (C) of l = 0
+      scales of the three norms, (L+1)*C each       before the messages, the products, the net
+      product weights n*C
+      net W_1 (F*C), b (F), W_2 (C*F), b (C), gate W (L*C*F), b (L*C)
+      vectors W_l, l = 1..L (C*C)
+    out (L+1)*C numbers                   the scales of the last norm
+
+These matrices are [out][in]. The numbers have 17 significant digits, and the
+element embedding is folded into the biases per element. The features h^l
+(2l+1, C) of an atom start as h^0 and zeros. n = norm(h, a) divides all degrees
+by one root mean square, (1/(L+1) Σ_l mean_{m,c} (h^l)² + 1e-6)^(1/2), and
+multiplies degree l by a[l]. One layer, over the pairs with r < r_X:
+
+    n = norm(h, a_1), s = n^0
+    x^l = D^l [n^l_j, n^l_i] * gains[l]   in the frame of the edge (R r̂ = z,
+                                          mirap/so2.py); the orders |m| <= M
+    y_m = W_m x_m                         x_m: the rows l = |m|..L of order m, one after the
+                                          other; +m and -m with the same matrix
+    A^l_i = Σ_j χ α (D^l)ᵀ y^l / sqrt(Σ_j χ² + 1/4)     channel c: head c // (C/h)
+    h^l += W_l A^l (+ b for l = 0)
+    n = norm(h, a_2);  h^l3 += w_p Σ_ab g_abk n^l1_a n^l2_b     summed over the paths p
+    n = norm(h, a_3);  u = silu(W_1 n^0 + b);  h^0 += W_2 u + b;
+    h^l += σ(gate u)[l] W_l n^l           (l >= 1)
+
+The fitting net then reads [q̂, norm(h, out)^0] (its W_1 has D + C rows). A
+``takeover`` line acts on f and χ, not on the directions. ``mirap 6`` has
+neither message layers nor magnetic moments.
 
 **Compressed files.** A file name ending in ``.xz``, ``.gz`` or ``.bz2`` is
 written and read compressed; ``pair_style mirap/kk`` reads such a file through
@@ -344,18 +389,49 @@ def _write_message_layer(out: List[str], t: int, layer, d_in: int, sel: List[int
     out.append("m_inv_std " + num(layer.m_inv_std))
 
 
+def _write_equivariant(out: List[str], x, D: int, sel: List[int]):
+    """The layers of MIRAP-X (``x``: an :class:`mirap.xnet.XNet`) on the ``D``
+    standardised features; the element embedding folded into biases."""
+    xc = x.xc
+    C, L, H, K, E = xc.channels, xc.l_max, xc.radial_hidden, xc.n_basis, xc.type_dim
+    emb = x.type_emb.double()[sel]
+    out.append(f"equivariant {C} {L} {xc.orders} {xc.layers} {K} {H} {xc.heads} {xc.ffn_mult * C}")
+    out.append(f"cutoff {x.rc!r}")
+    w = x.init0.weight.double()
+    out.append("init " + _num17(w[:, :D]))
+    out.append(_num17(emb @ w[:, D:].T + x.init0.bias.double()))
+    paths = x.layers[0].paths
+    out.append(f"paths {len(paths)}")
+    for i, (l1, l2, l3) in enumerate(paths):
+        g = getattr(x.layers[0], f"gaunt_{i}").double()
+        at = torch.nonzero(g).tolist()
+        out.append(f"{l1} {l2} {l3} {len(at)}")
+        out += [f"{a} {b} {k} {float(g[a, b, k]):.17g}" for a, b, k in at]
+    for n, y in enumerate(x.layers):
+        out.append(f"layer {n + 1}")
+        w, a = y.rad1.weight.double(), y.att1.weight
+        numbers = [w[:, :K], emb @ w[:, K:K + E].T + y.rad1.bias.double(), emb @ w[:, K + E:].T,
+                   y.rad2.weight, y.rad2.bias,
+                   a[:, :H], a[:, H:H + C], a[:, H + C:], y.att1.bias, y.att2.weight, y.att2.bias,
+                   y.so2_0.weight, *(s.weight for s in y.so2_m),
+                   *(s.weight for s in y.mix), y.mix[0].bias,
+                   y.xs_pre, y.xs_prod, y.xs_norm, *([y.xs_prodw] if paths else []),
+                   y.ffn1.weight, y.ffn1.bias, y.ffn2.weight, y.ffn2.bias, y.gate.weight, y.gate.bias,
+                   *(s.weight for s in y.vec)]
+        out += [_num17(v) for v in numbers]
+    out.append("out " + _num17(x.xs_out))
+
+
 @torch.no_grad()
 def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]] = None):
-    """Write ``model`` in the kernel's text format (see module docstring).
+    """Write ``model`` in the kernels' text format (see module docstring):
+    ``mirap 4``, or for MDAPY only ``mirap 5`` (magnetic moments) and
+    ``mirap 6`` (MIRAP-X).
 
     ``elements``: write only these elements (in this order), a smaller file
     for a many-element model. The pair style selects the elements a
     simulation maps by itself, so this is optional."""
     cfg, ro = model.cfg, model.readout
-    if cfg.xnet is not None:
-        raise NotImplementedError(
-            "mirap.export: MIRAP-X (xnet) has no LAMMPS file format; run it through the "
-            "ASE calculators")
     if model.charge is not None:
         raise NotImplementedError("mirap.export: pair_style mirap/kk has no charge states (a model with "
                                   "charge); run it through MIRAPCalculator")
@@ -375,8 +451,9 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
     W = list(ro.widths)
     L = len(W) - 1
     layers = model.mp_stack
-    num = _num if model.spin is None else _num17
-    out = ["mirap 4" if model.spin is None else "mirap 5", f"types {T} " + " ".join(names[i] for i in sel)]
+    version = 6 if model.xnet is not None else 5 if model.spin is not None else 4
+    num = _num if version == 4 else _num17
+    out = [f"mirap {version}", f"types {T} " + " ".join(names[i] for i in sel)]
     if cfg.cutoff_radial_per_type:
         vals = [v for i in sel for v in (cfg.cutoff_radial_per_type[i], cfg.cutoff_angular_per_type[i])]
         out.append(f"cutoff_per_type {T} " + num(vals))
@@ -406,6 +483,9 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
     for t, layer in enumerate(layers):
         _write_message_layer(out, t + 1, layer, D, sel, num)
         D += layer.dim
+    if model.xnet is not None:
+        _write_equivariant(out, model.xnet, D, sel)
+        D += model.xnet.out_dim
     H = list(cfg.neurons)
     experts = sorted(cfg.expert_layers)
     if experts:
@@ -577,6 +657,49 @@ def _read_message_layer(tk: _Tokens, t: int, T: int) -> Dict:
     return lay
 
 
+def _read_equivariant(tk: _Tokens, T: int, D: int) -> Dict:
+    """The layers of MIRAP-X on ``D`` features (see the module docstring)."""
+    def mat(*shape):
+        return tk.floats(int(np.prod(shape))).reshape(shape)
+
+    tk.expect("equivariant")
+    C, L, M, n, K, H, heads, F = (tk.int() for _ in range(8))
+    if min(C, L, n, K, H, heads, F) < 1 or not 0 <= M <= L or C % heads:
+        raise ValueError("MIRAP model file: bad equivariant line")
+    x = dict(C=C, L=L, M=M, K=K, heads=heads, layers=[])
+    tk.expect("cutoff")
+    x["rc"] = tk.float()
+    if not 0.0 < x["rc"] < math.inf:
+        raise ValueError("MIRAP model file: the cutoff of the equivariant layers must be positive and finite")
+    tk.expect("init")
+    x["init_w"], x["init_b"] = mat(C, D), mat(T, C)
+    tk.expect("paths")
+    x["paths"] = []
+    for _ in range(tk.int()):
+        l1, l2, l3, nnz = (tk.int() for _ in range(4))
+        g = np.zeros((2 * l1 + 1, 2 * l2 + 1, 2 * l3 + 1))
+        for _ in range(nnz):
+            at = tk.int(), tk.int(), tk.int()
+            g[at] = tk.float()
+        x["paths"].append((l1, l2, l3, g))
+    for k in range(n):
+        tk.expect("layer")
+        if tk.int() != k + 1:
+            raise ValueError("MIRAP model file: equivariant layers out of order")
+        x["layers"].append(dict(
+            rad_w=mat(H, K), rad_i=mat(T, H), rad_j=mat(T, H),
+            gain_w=mat((L + 1) * 2 * C, H), gain_b=mat((L + 1) * 2 * C),
+            att_e=mat(H, H), att_i=mat(H, C), att_j=mat(H, C), att_b=mat(H), att2_w=mat(heads, H), att2_b=mat(heads),
+            maps=[mat((L + 1 - m) * C, (L + 1 - m) * 2 * C) for m in range(M + 1)],
+            mix=[mat(C, C) for _ in range(L + 1)], mix_b=mat(C),
+            pre=mat(L + 1, C), prod=mat(L + 1, C), norm=mat(L + 1, C), path_w=mat(len(x["paths"]), C),
+            ffn1_w=mat(F, C), ffn1_b=mat(F), ffn2_w=mat(C, F), ffn2_b=mat(C),
+            gate_w=mat(L * C, F), gate_b=mat(L * C), vec=[None] + [mat(C, C) for _ in range(L)]))
+    tk.expect("out")
+    x["out"] = mat(L + 1, C)
+    return x
+
+
 def _spin_dim(W: Sequence[int], wq: int, geometry: int, widths: Sequence[int]) -> int:
     """The number F of spin features (``widths``: those of the geometric moments)."""
     tri = [w * (w + 1) // 2 for w in W]
@@ -622,10 +745,10 @@ def read_mirap(path: str) -> Dict:
         tk = _Tokens(f.read())
     tk.expect("mirap")
     version = tk.int()
-    if version not in (4, 5):
-        raise ValueError(f"MIRAP model file: unsupported header 'mirap {version}': only 'mirap 4' and "
-                         "'mirap 5' (magnetic moments) are read (re-export the model with this version of "
-                         "mirap)")
+    if version not in (4, 5, 6):
+        raise ValueError(f"MIRAP model file: unsupported header 'mirap {version}': only 'mirap 4', 'mirap 5' "
+                         "(magnetic moments) and 'mirap 6' (MIRAP-X) are read (re-export the model with this "
+                         "version of mirap)")
     m = {}
     tk.expect("types")
     T = tk.int()
@@ -650,9 +773,9 @@ def read_mirap(path: str) -> Dict:
     m["spin"] = _read_spin(tk, T, K, W) if version == 5 else None
     m["mix"], m["probe"], blocks = _read_readout(tk, L)
     spin_blocks = [(k, b[1]) for k, b in enumerate(blocks) if b[0] == "spin"]
-    if spin_blocks != ([] if version == 4 else [(len(blocks) - 1, m["spin"]["F"])]):
+    if spin_blocks != ([] if version != 5 else [(len(blocks) - 1, m["spin"]["F"])]):
         raise ValueError("MIRAP model file: 'mirap 5' has one 'spin F' feature block, the last, with the F of "
-                         "its spin keywords; 'mirap 4' has none")
+                         "its spin keywords; the other versions have none")
     tk.expect("descriptor")
     D = tk.int()
     tk.expect("q_mean")
@@ -660,7 +783,8 @@ def read_mirap(path: str) -> Dict:
     tk.expect("q_inv_std")
     m["q_inv_std"] = tk.floats(D)
     m["mp"] = []
-    if tk.peek() == "message_layers":
+    m["xnet"] = _read_equivariant(tk, T, D) if version == 6 else None
+    if version != 6 and tk.peek() == "message_layers":
         tk.word()
         d_fit = D
         for t in range(tk.int()):
@@ -670,7 +794,7 @@ def read_mirap(path: str) -> Dict:
                                  f"inputs, the layers before it give {d_fit}")
             m["mp"].append(lay)
             d_fit += lay["D"]
-    D_fit = D + sum(lay["D"] for lay in m["mp"])
+    D_fit = D + sum(lay["D"] for lay in m["mp"]) + (m["xnet"]["C"] if version == 6 else 0)
     n_exp, exp_layers = 0, []
     if tk.peek() == "experts":
         tk.word()
@@ -751,6 +875,10 @@ def select_elements(m: Dict, elements: Sequence[str]) -> Dict:
     if m.get("gate") is not None:
         out["gate"] = dict(m["gate"], emb=m["gate"]["emb"][sel])
     out["mp"] = [dict(lay, coef=lay["coef"][ix], b1=lay["b1"][sel]) for lay in m.get("mp", [])]
+    if m.get("xnet") is not None:
+        x = m["xnet"]
+        out["xnet"] = dict(x, init_b=x["init_b"][sel],
+                           layers=[dict(y, rad_i=y["rad_i"][sel], rad_j=y["rad_j"][sel]) for y in x["layers"]])
     return out
 
 
@@ -872,6 +1000,8 @@ def energy_from_file(m: Dict, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
             reps.append(_message_layer(m, lay, torch.cat(reps, -1), types, *geom, takeover=m.get("takeover"),
                                        tap=tap))
         q = torch.cat(reps, -1)
+    if m.get("xnet") is not None:
+        q = torch.cat([q, _equivariant_layers(m, q, types, rij_ang, pi_ang, pj_ang)], -1)
     fit = m["fit"]
     act = torch.nn.functional.silu
     e = torch.zeros(N, dtype=dt)
@@ -932,6 +1062,63 @@ def _message_layer(m: Dict, lay: Dict, x, types, rij, pi, pj, takeover=None, tap
     X = [None] + [a / s.view(-1, 1, 1) for a in X[1:]]
     feats = _program(lay, A0, X, [], N, dt)
     return (torch.stack(feats, -1) - t(lay["m_mean"])) * t(lay["m_inv_std"])
+
+
+def _equivariant_layers(m: Dict, q, types, rij, pi, pj) -> torch.Tensor:
+    """(N, C) the scalars that the layers of MIRAP-X give the fitting net, from
+    the standardised features ``q`` over the angular pairs, as the module
+    docstring writes them."""
+    from .so2 import edge_frames, wigner_blocks
+    x, dt, N = m["xnet"], q.dtype, types.shape[0]
+    C, L, M = x["C"], x["L"], x["M"]
+    act = torch.nn.functional.silu
+
+    def t(a):
+        return torch.as_tensor(a, dtype=dt)
+
+    def norm(h, scale):
+        ms = sum((b * b).mean(dim=(1, 2)) for b in h) / (L + 1)
+        return [b * torch.rsqrt(ms + 1e-6).view(-1, 1, 1) * t(scale[l]) for l, b in enumerate(h)]
+
+    r = torch.linalg.vector_norm(rij, dim=-1)
+    near = torch.nonzero(r < x["rc"]).squeeze(1)
+    r, rij, pi, pj = r[near], rij[near], pi[near], pj[near]
+    P, ti, tj = len(near), types[pi], types[pj]
+    D = wigner_blocks(edge_frames(rij / r.unsqueeze(-1)), L)                  # (P, 2l+1, 2l+1) each
+    re = _takeover(m, r, ti, tj)
+    chi = _env(re, x["rc"])
+    f = _cheb(re, x["rc"], x["K"]) * chi.unsqueeze(-1)
+    s = torch.sqrt(torch.zeros(N, dtype=dt).index_add(0, pi, chi * chi) + 0.25).view(N, 1, 1)
+    h = [(q @ t(x["init_w"]).T + t(x["init_b"])[types]).unsqueeze(1)]
+    h += [torch.zeros(N, 2 * l + 1, C, dtype=dt) for l in range(1, L + 1)]
+    for y in x["layers"]:
+        n = norm(h, y["pre"])
+        e = act(f @ t(y["rad_w"]).T + t(y["rad_i"])[ti] + t(y["rad_j"])[tj])
+        gains = (e @ t(y["gain_w"]).T + t(y["gain_b"])).view(P, L + 1, 1, 2 * C)
+        s0 = n[0][:, 0]
+        a = act(e @ t(y["att_e"]).T + s0[pi] @ t(y["att_i"]).T + s0[pj] @ t(y["att_j"]).T + t(y["att_b"]))
+        a = torch.sigmoid(a @ t(y["att2_w"]).T + t(y["att2_b"])).repeat_interleave(C // x["heads"], dim=-1)
+        edge = [D[l] @ torch.cat([n[l][pj], n[l][pi]], -1) * gains[:, l] for l in range(L + 1)]
+        back = [[torch.zeros(P, C, dtype=dt)] * (2 * l + 1) for l in range(L + 1)]     # [l][l + m]
+        for o in range(-M, M + 1):
+            ls = range(abs(o), L + 1)
+            z = torch.cat([edge[l][:, l + o] for l in ls], -1) @ t(y["maps"][abs(o)]).T
+            for l, part in zip(ls, torch.split(z, C, dim=-1)):
+                back[l][l + o] = part
+        for l in range(L + 1):
+            msg = D[l].transpose(1, 2) @ torch.stack(back[l], 1) * (a * chi.unsqueeze(-1)).unsqueeze(1)
+            total = torch.zeros(N, 2 * l + 1, C, dtype=dt).index_add(0, pi, msg) / s
+            h[l] = h[l] + total @ t(y["mix"][l]).T + (t(y["mix_b"]) if l == 0 else 0.0)
+        n = norm(h, y["prod"])
+        for (l1, l2, l3, g), w in zip(x["paths"], y["path_w"]):
+            h[l3] = h[l3] + torch.einsum("nac,nbc,abk->nkc", n[l1], n[l2], t(g)) * t(w)
+        n = norm(h, y["norm"])
+        u = act(n[0][:, 0] @ t(y["ffn1_w"]).T + t(y["ffn1_b"]))
+        gate = torch.sigmoid(u @ t(y["gate_w"]).T + t(y["gate_b"])).view(N, L, 1, C)
+        h[0] = h[0] + (u @ t(y["ffn2_w"]).T + t(y["ffn2_b"])).unsqueeze(1)
+        for l in range(1, L + 1):
+            h[l] = h[l] + n[l] @ t(y["vec"][l]).T * gate[:, l - 1]
+    return norm(h, x["out"])[0][:, 0]
 
 
 def _spin_features(sp: Dict, K: int, mom, radial, angular, y, types, s0, sa, X) -> List[torch.Tensor]:
@@ -1043,12 +1230,12 @@ def main(argv: List[str] = None):
         print("usage: mirap export CHECKPOINT.pt MODEL.txt[.xz] [--elements El1 El2 ...]\n"
               "       [--composition El1 El2 ... | El1:x1 El2:x2 ...]   (MoLE models: merge the\n"
               "       experts for this fixed composition; plain names = equal parts. Without it the\n"
-              "       file keeps the experts and the pair style merges them for the simulated atoms)")
+              "       file keeps the experts and the MD engine merges them for the simulated atoms)")
         return 2
     model = load_model(argv[0], dtype=torch.float64)
     note = ""
     if model.cfg.mole_experts and comp is None:
-        note = (f", {model.cfg.mole_experts} composition experts kept (merged by the pair style for the "
+        note = (f", {model.cfg.mole_experts} composition experts kept (merged by the MD engine for the "
                 f"composition of the simulated atoms)")
     elif model.cfg.mole_experts:
         from .mole import expert_weights, merge, parse_composition
@@ -1066,6 +1253,10 @@ def main(argv: List[str] = None):
           f"descriptor D = {model.dim}" + note)
     if model.spin is not None:
         print("note: a model with magnetic moments ('mirap 5'): pair_style mirap/kk does not read it")
+        return 0
+    if model.xnet is not None:
+        print("note: a MIRAP-X model ('mirap 6'), for MDAPY's calculator MIRAP: pair_style mirap/kk does not read "
+              "it (LAMMPS: mirap lammps_mliap or mirap export_pt2)")
         return 0
     from .envelope import check
     why = check(model)

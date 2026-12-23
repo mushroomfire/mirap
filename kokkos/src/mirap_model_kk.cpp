@@ -373,6 +373,11 @@ void parse_mirap(Tokens &tk, MirapHost &m)
 {
   tk.expect("mirap");
   const int version = tk.integer();
+  if (version == 5 || version == 6)
+    throw std::runtime_error("MIRAP model file: pair_style mirap/kk does not read 'mirap " + std::to_string(version) +
+                             (version == 5 ? "', a model with magnetic moments (use MDAPY's calculator MIRAP)"
+                                           : "', a MIRAP-X model (use MDAPY's calculator MIRAP, or in LAMMPS "
+                                             "pair_style mliap unified or mirap/torch)"));
   if (version != 4)
     throw std::runtime_error("MIRAP model file: unsupported header 'mirap " + std::to_string(version) +
                              "': only 'mirap 4' is read (re-export the model with this version of mirap)");
