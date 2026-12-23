@@ -18,6 +18,14 @@ pip install "mdapy>=2.3.0"           # CPUs
 pip install "mdapy[cuda12]>=2.3.0"   # NVIDIA GPUs (CUDA 12)
 ```
 
+[Models with magnetic moments](#models-with-magnetic-moments) need MDAPY 2.4.0a2 or
+newer, a pre-release that pip installs only when it is named:
+
+```bash
+pip install "mdapy==2.4.0a2"           # CPUs
+pip install "mdapy[cuda12]==2.4.0a2"   # NVIDIA GPUs (CUDA 12)
+```
+
 MDAPY does not need mirap: it reads the model file only.
 
 ## The model
@@ -157,9 +165,8 @@ the type of processor that will run it.
 
 The moments, directions and sizes, move in MDAPY's
 [spin-lattice dynamics](https://mushroomfire.github.io/mdapy/simulation/spin-lattice/).
-This needs PyTorch and MDAPY 2.4.0a2 or newer (`pip install "mdapy==2.4.0a2"`, on
-GPUs `"mdapy[cuda12]==2.4.0a2"`: a pre-release). `pair_style mirap/kk` and the
-calculator `MIRAP` do not run these models.
+This needs PyTorch and MDAPY 2.4.0a2 or newer ([Install](#install)).
+`pair_style mirap/kk` and the calculator `MIRAP` do not run these models.
 
 ## Which engine
 
