@@ -165,7 +165,9 @@ potential = Torch("x.pt2")   # in place of MIRAP(...) on this page
 | `--device` | `cuda` | `cuda` or `cpu`: where the package runs |
 | `--dtype` | `float32` | `float32` or `float64` |
 
-Compiling takes a few minutes. A package is tied to the kind of machine that compiled
+Compiling takes a few minutes and needs a C++ compiler; for a GPU also the CUDA toolkit,
+found through `CUDA_HOME` (on a cluster e.g. `module load gcc cuda`). Running the package
+needs neither. A package is tied to the kind of machine that compiled
 it: make it on the GPU and the type of processor that will run it. `descriptors` and the
 per-atom virials of the heat flux are those of `MIRAP` only.
 
