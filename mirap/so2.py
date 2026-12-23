@@ -80,9 +80,10 @@ def wigner_blocks(R: torch.Tensor, l_max: int) -> List[torch.Tensor]:
     out = [one]
     if l_max == 0:
         return out
-    # rows and columns in the order (1, 2, 0): a cyclic shift (a list index would copy it from the host, which a
-    # CUDA graph capture does not allow)
-    d1 = R.roll(-1, 1).roll(-1, 2)
+    # rows and columns in the order (1, 2, 0), by slices (a list index would copy it from the host, which a CUDA
+    # graph capture does not allow; torch.roll does not trace with a number of edges that depends on the data)
+    d1 = torch.cat([R[:, 1:], R[:, :1]], 1)
+    d1 = torch.cat([d1[:, :, 1:], d1[:, :, :1]], 2)
     out.append(d1)
     for l in range(2, l_max + 1):
         g, c = _coupling(l, R.dtype, R.device)

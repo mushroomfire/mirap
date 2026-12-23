@@ -64,16 +64,15 @@ def pack(blocks: List[torch.Tensor], m_max: int = None) -> torch.Tensor:
 
 
 def _dense(dp: torch.Tensor, l_max: int, m_max: int) -> torch.Tensor:
-    """(E, R, (l_max+1)^2) matrix of the packed kept rows ``dp``."""
+    """(E, R, (l_max+1)^2) matrix of the packed kept rows ``dp`` (padded blocks:
+    a compiled assignment to slices refuses a data-dependent E of 0)."""
     n = (l_max + 1) ** 2
-    out = dp.new_zeros(dp.shape[0], kept_rows(l_max, m_max), n)
-    o = r = 0
+    rows, o = [], 0
     for l in range(l_max + 1):
         k, kr = 2 * l + 1, 2 * kept_orders(l, m_max) + 1
-        out[:, r:r + kr, l * l:l * l + k] = dp[:, o:o + kr * k].reshape(-1, kr, k)
+        rows.append(torch.nn.functional.pad(dp[:, o:o + kr * k].reshape(-1, kr, k), (l * l, n - l * l - k)))
         o += kr * k
-        r += kr
-    return out
+    return torch.cat(rows, dim=1)
 
 
 def _rotate_ref(dp, x, trans: bool, l_max: int, m_max: int):

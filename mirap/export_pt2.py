@@ -37,8 +37,10 @@ computes the owned atoms and the ghosts of a process whole:
         -> (E_i (N,), dE/dr_ij (P, 3)[, dE/dm (N, 3)])
 
 with every pair within the largest cutoff in both lists of the model (each
-envelope vanishes beyond its own cutoff, so the others add exact zeros), the
-gradient that of the sum of all E_i, no exchange, the ZBL term included, and
+envelope vanishes beyond its own cutoff, so the others add exact zeros), but in
+the layers of MIRAP-X, which take only the pairs within their cutoff, selected
+inside the package (their number depends on the data), the gradient that of the
+sum of all E_i, no exchange, the ZBL term included, and
 with spin the magnetic moments (Bohr magneton) and the derivative of the
 energy with them; the metadata gives the elements, the cutoff, the reach (the
 cutoff and those of the message layers), the dtype and ``magnetic``.
@@ -147,7 +149,8 @@ def mdapy_function(model: MIRAPModel) -> Callable:
         if spin:
             spins = m[0].detach().requires_grad_(True)
             wrt.append(spins)
-        ei = model(rij, rij, pi, pj, pi, pj, types, spins=spins)
+        near = model.x_pair_index(rij.detach()) if model.x_subset else None
+        ei = model(rij, rij, pi, pj, pi, pj, types, x_pairs=near, spins=spins)
         grads = torch.autograd.grad(ei.sum(), wrt)
         ei, g = ei.detach(), grads[0]
         if model.has_zbl:

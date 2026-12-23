@@ -12,7 +12,7 @@ for a local model with ZBL, a message-layer model and MIRAP-X with ZBL."""
 import pytest
 import torch
 
-from mirap import export_pt2
+from mirap import export_pt2, xfused
 from mirap.common.data import read_xyz
 from mirap.model import energy_forces_virial, geometry_args
 from test_lammps_mliap import TYPES, VARIANTS, Domain, _model
@@ -155,6 +155,27 @@ def _mdapy_check(run, model, store, frames, species):
         torch.testing.assert_close(f, f_ref, atol=1e-11, rtol=1e-11)
 
 
+def _check_few_x_pairs(run, model, frame, species):
+    """No pair, one pair and every pair within the cutoff of the layers of
+    MIRAP-X, and no pair at all: the model on all pairs, whose others add zeros."""
+    rij, pi, pj, types = _mdapy_inputs(model, frame, species)
+    r = rij.norm(dim=1)
+    far, near = r >= model.xnet.rc, r < model.xnet.rc
+    one = far.clone()
+    one[r.argmin()] = True
+    assert far.any() and near.any()
+    for keep in (far, one, near, torch.zeros_like(far)):
+        args = (rij[keep], pi[keep], pj[keep], types)
+        x = args[0].clone().requires_grad_(True)
+        with torch.enable_grad():
+            e = model(x, x, *args[1:3], *args[1:3], types)
+            (g,) = torch.autograd.grad(e.sum(), [x])
+        e_zbl, g_zbl = model.zbl_pair(types, *args[1:3], args[0])
+        out = run(*args)
+        torch.testing.assert_close(out[0], e.detach().index_add(0, args[1], e_zbl), atol=1e-12, rtol=1e-12)
+        torch.testing.assert_close(out[1], g + g_zbl, atol=1e-11, rtol=1e-11)
+
+
 def _spin_model(variant):
     from test_spin import TYPES as SPIN_TYPES
     from test_spin import VARIANTS as SPIN_VARIANTS
@@ -174,6 +195,8 @@ def test_mdapy_function_equals_the_model(frames, case):
         with torch.enable_grad():
             return fn(*args)
     _mdapy_check(run, model, store, frames, TYPES)
+    if case == "x":
+        _check_few_x_pairs(run, model, frames[0], TYPES)
     reach = max(model.rc_radial, model.rc_angular)
     reach += (len(model.xnet.layers) * model.xnet.rc if model.xnet is not None
               else sum(layer.rc for layer in model.mp_stack))
@@ -201,8 +224,67 @@ def test_a_model_with_spin_has_no_package_of_lammps(tmp_path):
         export_pt2.export(model, str(tmp_path / "x.pt2"), device="cpu", dtype=F64)
 
 
+def test_the_layers_of_mirap_x_get_only_the_pairs_within_their_cutoff(frames, monkeypatch):
+    model, _ = _model(frames, **VARIANTS["x"])
+    seen = []
+    forward = model.xnet.forward
+    monkeypatch.setattr(model.xnet, "forward", lambda q, types, rij, *a, **k: (
+        seen.append(rij.detach().norm(dim=1)), forward(q, types, rij, *a, **k))[1])
+    args = _mdapy_inputs(model, frames[0], TYPES)
+    with torch.enable_grad():
+        export_pt2.mdapy_function(model)(*args)
+    r = args[0].norm(dim=1)
+    assert len(seen) == 1 and torch.equal(seen[0], r[r < model.xnet.rc]) and len(seen[0]) < len(r)
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("case", ["mp1", "spin"])
+def test_traced_graph_of_mdapy_with_fused_operations(frames):
+    """As for a GPU package (the CPU maths of the fused operations here)."""
+    model, store = _model(frames, **VARIANTS["x"])
+    m = export_pt2.prepare(model, None, F64, "cpu", fused=True)
+    run = export_pt2.program(m, *export_pt2.trace(m, F64, mdapy=True), mdapy=True).module()
+    _mdapy_check(run, model, store, frames, TYPES)
+    _check_few_x_pairs(run, model, frames[0], TYPES)
+
+
+class _FusedOfSomePairs(torch.nn.Module):
+    """The bodies of the fused operations of MIRAP-X on the pairs of a mask, as a GPU
+    package compiles them (elsewhere the operations are calls whose bodies nothing traces)."""
+
+    def forward(self, keep, n, pi, pj, dp, g, y, w, go, ga, tb):
+        at = torch.nonzero(keep).squeeze(1)
+        pi, pj, dp, g, y, w, go, tb = (t.index_select(0, at) for t in (pi, pj, dp, g, y, w, go, tb))
+        lm, out = (2, 2), []
+        for basis in (tb, tb.new_empty(0)):
+            out += [xfused._gather_rotate_impl(n, pi, pj, dp, g, basis, False, *lm),
+                    *xfused._gather_rotate_bwd_impl(go, n, pi, pj, dp, g, basis, False, *lm),
+                    xfused._rotate_scatter_impl(y, dp, w, pi, basis, False, n.shape[0], *lm),
+                    *xfused._rotate_scatter_bwd_impl(ga, y, dp, w, pi, basis, False, *lm),
+                    *xfused._gather_rotate_bwd2_impl(go, n, n, pi, pj, dp, dp, g, g, basis, *lm),
+                    *xfused._rotate_scatter_bwd2_impl(ga, y, y, pi, dp, dp, w, w, basis, *lm)]
+            dd, proj = xfused._dd_buffer(dp, basis, 2, 2)
+            out.append(xfused._dd_result(dd + 1.0 if proj else dp, basis, 2))
+        return out
+
+
+def test_fused_operations_of_a_number_of_pairs_known_at_run_time():
+    N, P, C, rows = 5, 12, 4, 9
+    gen = torch.Generator().manual_seed(3)
+    new = lambda *shape: torch.randn(*shape, dtype=F64, generator=gen)  # noqa: E731
+    S = xfused.packed_size(2, 2)
+    rest = (new(N, rows, C), torch.arange(P) % N, (torch.arange(P) + 1) % N, new(P, S), new(P, 3, 2 * C),
+            new(P, rows, C), new(P, C), new(P, rows, 2 * C), new(N, rows, C), new(P, 3, S))
+    some = torch.arange(P) % 3 != 0
+    run = _FusedOfSomePairs()
+    traced = torch.export.export(run, (some, *rest)).run_decompositions({}).module()
+    for keep in (some, ~some, torch.ones(P, dtype=torch.bool), torch.arange(P) == 4,
+                 torch.zeros(P, dtype=torch.bool)):
+        for a, b in zip(traced(keep, *rest), run(keep, *rest)):
+            assert a.shape == b.shape and torch.equal(a, b)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("case", ["mp1", "spin", "x"])
 def test_cpu_package_of_mdapy_equals_the_model(frames, tmp_path, case):
     """The package of MDAPY's Torch (float64, dynamic numbers of atoms and
     pairs): its metadata, and the model's energies, forces and magnetic
@@ -220,3 +302,5 @@ def test_cpu_package_of_mdapy_equals_the_model(frames, tmp_path, case):
     assert float(meta["reach"]) == export_pt2.mdapy_reach(model)
     assert meta["magnetic"] == ("1" if case == "spin" else "0")
     _mdapy_check(runner, model, store, frames, species)
+    if case == "x":
+        _check_few_x_pairs(runner, model, frames[0], species)
