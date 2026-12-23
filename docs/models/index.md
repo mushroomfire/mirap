@@ -61,7 +61,8 @@ To adapt a model to your own data, see [Fine-tune a pretrained model](../tutoria
   data, phase diagrams and convex hulls.
 - **The tier** trades speed for accuracy: S is the fastest, X the most
   accurate. S, M, L and XL run in `pair_style mirap/kk`; X runs through
-  LAMMPS' ML-IAP interface or the ASE calculator and is much slower.
+  LAMMPS' ML-IAP interface, [MDAPY's `Torch`](../md/mdapy.md#every-model-through-pytorch)
+  or the ASE calculator and is much slower.
 - **Close encounters** (radiation damage, high pressure): the small tiers
   S and M are the most robust at short distances. Every tier has the
   typewise ZBL repulsion.

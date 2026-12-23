@@ -64,7 +64,7 @@ final   epoch 100 · energy references refit (L1) on all 2,739 training frames i
         valid MAE E 1.53 meV/atom · F 62.1 meV/Å · S 0.1958 GPa
         test  MAE E 2.64 meV/atom · F 88.4 meV/Å · S 0.2066 GPa
 lammps  mirap.txt: pair_style mirap/kk
-files   run/{mirap_final.pt, mirap.txt, input_full.toml, loss.out, train.log, mirap_checkpoint.pt}
+files   run/{mirap_final.pt, mirap.txt, input_full.toml, loss.out, train.log, mirap_checkpoint.pt, result.json}
 ```
 
 - The header names the versions (with the git commit when mirap runs from a

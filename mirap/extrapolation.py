@@ -45,6 +45,7 @@ MaxVol: Goreinov et al., in Matrix Methods: Theory, Algorithms and Applications
 
 import argparse
 import hashlib
+import json
 import os
 import time
 from typing import Dict, List, Optional
@@ -305,10 +306,10 @@ def _pass(aset: ActiveSet, rows: _Rows, collect_cap: Optional[int] = None):
     """One pass over the rows. Without ``collect_cap``: MaxVol swaps of the rows
     near or above ``tol``. With it: no swap, collect per element those rows, at
     most ``collect_cap`` with the largest grades. Returns (rows, number of rows
-    above ``tol``, largest grade); tracks ``res_max``."""
+    above ``tol``, largest grade of every element); tracks ``res_max``."""
     tol = aset.tol
     hot = {}
-    n_above, g_max = 0, 0.0
+    n_above, g_max = 0, {}
     with torch.no_grad():
         for types, b, src in rows:
             for t in torch.unique(types).tolist():
@@ -318,7 +319,7 @@ def _pass(aset: ActiveSet, rows: _Rows, collect_cap: Optional[int] = None):
                 e.res_max = max(e.res_max, float(res.max()))
                 g = e.coefficients(x).abs().amax(1)
                 n_above += int((g > tol).sum())
-                g_max = max(g_max, float(g.max()))
+                g_max[t] = max(g_max.get(t, 0.0), float(g.max()))
                 cand = torch.nonzero(g > _NEAR * tol).squeeze(1)
                 if cand.numel() == 0:
                     continue
@@ -338,12 +339,13 @@ def _pass(aset: ActiveSet, rows: _Rows, collect_cap: Optional[int] = None):
 def build_active_set(model_file: str, data: str, output_file: Optional[str] = "active_set.pt", rcond: float = 1e-4,
                      tol: float = 1.01, init_rows: int = 4, max_passes: int = 10, batch_atoms: int = 20000,
                      device: str = "auto", dtype: str = "float32", energy_key: str = "energy", seed: int = 0,
-                     log=print) -> ActiveSet:
+                     output_report: Optional[str] = None, log=print) -> ActiveSet:
     """Build the active set of ``model_file`` from its training set ``data`` (an
     XYZ file or an array directory): the Gram matrices and a random row sample
     of every element, the subspaces and first active rows, MaxVol swaps over all
     frames, then check passes until every training atom has ``gamma <= tol``
-    (the log and ``meta`` report it). Saves it to ``output_file`` and returns it."""
+    (the log and ``meta`` report it). Saves it to ``output_file``, its ``meta`` as
+    JSON to ``output_report``, and returns it."""
     from .predict import open_frames
     t_total = time.time()
     model = _load(model_file, device, dtype)
@@ -383,10 +385,11 @@ def build_active_set(model_file: str, data: str, output_file: Optional[str] = "a
     _pass(aset, rows)
     log(f"  MaxVol over all frames: {time.time() - t0:.1f} s")
 
-    converged, g_train = False, float("nan")
+    converged, g_train, peak = False, float("nan"), {}
     cap_hot = max(4096, 4 * max(e.r for e in aset.elements))
     for p in range(max_passes):
-        hot, n_above, g_train = _pass(aset, rows, collect_cap=cap_hot)
+        hot, n_above, peak = _pass(aset, rows, collect_cap=cap_hot)
+        g_train = max(peak.values())
         if n_above == 0:
             log(f"  check {p + 1}: every training atom has gamma <= {tol:g} (largest {g_train:.4f})")
             converged = True
@@ -394,13 +397,20 @@ def build_active_set(model_file: str, data: str, output_file: Optional[str] = "a
         swaps = sum(aset.elements[t].maxvol_screened(h[1], h[2], tol) for t, h in hot.items())
         log(f"  check {p + 1}: {n_above} atoms above {tol:g} (largest {g_train:.4f}) -> {swaps} swaps")
     if not converged:
-        _, n_above, g_train = _pass(aset, rows, collect_cap=1)
+        _, n_above, peak = _pass(aset, rows, collect_cap=1)
+        g_train = max(peak.values())
         converged = n_above == 0
         log(f"  final check: {n_above} training atoms above {tol:g}, largest gamma {g_train:.4f}")
     aset.meta = {"data": os.path.abspath(data), "n_frames": n_frames, "model": os.path.abspath(model_file),
-                 "converged": converged, "train_gamma_max": g_train, "dtype": dtype}
+                 "converged": converged, "train_gamma_max": g_train, "tol": aset.tol, "dtype": dtype, "features": K,
+                 "elements": {aset.elements[t].name: {"atoms": count[t], "rank": aset.elements[t].r,
+                                                      "train_gamma_max": peak[t]} for t in sorted(count)}}
     if output_file is not None:
         aset.save(output_file)
+    if output_report is not None:
+        with open(output_report, "w", encoding="utf-8") as f:
+            json.dump(aset.meta, f, indent=1)
+            f.write("\n")
     log(f"  total {time.time() - t_total:.1f} s" + (f" -> {output_file}" if output_file else ""))
     return aset
 
@@ -517,7 +527,8 @@ def select_structures(model_file: str, active_set: str, data: str, output_xyz: O
                       max_frames: Optional[int] = None, grade_min: Optional[float] = None,
                       grade_max: Optional[float] = None, output_active_set: Optional[str] = None,
                       batch_atoms: int = 20000, device: str = "auto", dtype: str = "float32",
-                      energy_key: str = "energy", log=print) -> Dict[str, np.ndarray]:
+                      energy_key: str = "energy", output_grades: Optional[str] = None,
+                      log=print) -> Dict[str, np.ndarray]:
     """Greedy D-optimal choice of the frames of ``data`` that extend the training
     set. Frames whose grade lies in (``grade_min``, ``grade_max``] are candidates
     (``grade_min``: the ``tol`` of the active set). They are visited from the
@@ -530,7 +541,8 @@ def select_structures(model_file: str, active_set: str, data: str, output_xyz: O
     Writes the chosen frames verbatim to ``output_xyz`` (``data`` an XYZ file) and,
     if given, the active set extended by them to ``output_active_set``. Returns
     ``index`` (the chosen frames, in order of choice), ``grade_at_choice`` and
-    ``grade`` (of all frames, against the original active set)."""
+    ``grade`` (of all frames, against the original active set); saved as .npz with
+    ``output_grades``."""
     t0 = time.time()
     if output_xyz is not None and os.path.isdir(data):
         raise ValueError("output_xyz copies frames of an XYZ file; data is an array directory")
@@ -594,7 +606,10 @@ def select_structures(model_file: str, active_set: str, data: str, output_xyz: O
         _write_frames(data, chosen, output_xyz)
     if output_active_set is not None:
         aset.save(output_active_set)
-    return {"index": chosen, "grade_at_choice": np.array(grade_at), "grade": grade}
+    out = {"index": chosen, "grade_at_choice": np.array(grade_at), "grade": grade}
+    if output_grades is not None:
+        np.savez(output_grades, **out)
+    return out
 
 
 def main(argv: Optional[list] = None) -> int:
@@ -614,22 +629,24 @@ def main(argv: Optional[list] = None) -> int:
     b.add_argument("--out", default="active_set.pt")
     b.add_argument("--rcond", type=float, default=1e-4)
     b.add_argument("--tol", type=float, default=1.01)
+    b.add_argument("--out-report", default=None, help="rank, largest grade and convergence, per element (.json)")
     g.add_argument("--out", default=None, help="grades (.npz)")
     g.add_argument("--per-atom", action="store_true")
     c.add_argument("--out", required=True, help="the chosen frames (.xyz)")
     c.add_argument("--max-frames", type=int, default=None)
     c.add_argument("--grade-min", type=float, default=None)
     c.add_argument("--grade-max", type=float, default=None)
+    c.add_argument("--out-grades", default=None, help="the chosen frames' numbers and all grades (.npz)")
     c.add_argument("--out-active-set", default=None, help="save the active set extended by the chosen frames")
     a = p.parse_args(argv)
     kw = dict(batch_atoms=a.batch_atoms, device=a.device, dtype=a.dtype, energy_key=a.energy_key)
     if a.cmd == "build":
-        build_active_set(a.model, a.data, a.out, a.rcond, a.tol, **kw)
+        build_active_set(a.model, a.data, a.out, a.rcond, a.tol, output_report=a.out_report, **kw)
     elif a.cmd == "grade":
         compute_gamma(a.model, a.active_set, a.data, a.out, a.per_atom, **kw)
     else:
         select_structures(a.model, a.active_set, a.data, a.out, a.max_frames, a.grade_min, a.grade_max,
-                          a.out_active_set, **kw)
+                          a.out_active_set, output_grades=a.out_grades, **kw)
     return 0
 
 

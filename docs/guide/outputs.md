@@ -48,11 +48,12 @@ was not evaluated. There is no RMSE column and no best-epoch mark.
 | file | written | content |
 |---|---|---|
 | `input_full.toml` | at the start | every input key at the value the run used (the preset and the defaults filled in; unset keys as `# key = (unset)` comment lines), with the code version, commit and date in its header: it records exactly what the run used, whatever later code versions change |
-| `mirap_final.pt` | at the end | the trained model, with the refit energy references: its configuration, its weights and the provenance (mirap version and commit, PyTorch version, date) in `meta`; no errors (they depend on the data and the evaluation: `train.log`, `loss.out`, `predict/`) |
+| `mirap_final.pt` | at the end | the trained model, with the refit energy references: its configuration, its weights and, in `meta`, the provenance (mirap version and commit, PyTorch version, date) and the epochs done; no errors (they depend on the data and the evaluation: `train.log`, `loss.out`, `predict/`) |
 | `train.log` | from the start, line by line | every line of the screen output (the progress line of a terminal aside); a resumed run appends to it after a blank line; a traceback that stops the run is appended too |
-| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file) |
+| `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file). A model with magnetic moments: for [MDAPY](../md/mdapy.md#models-with-magnetic-moments) only |
 | `mirap_mliap.pt` | at the end, MIRAP-X | instead of `mirap.txt`: the model for LAMMPS `pair_style mliap unified` (float32; its layers are compiled at the first step in LAMMPS, uncompiled if that fails; `mirap lammps_mliap` writes it with other options) |
 | `loss.out` | every evaluated epoch | text table of the MAE |
+| `result.json` | last | how the run ended, for scripts ([below](#resultjson)) |
 | `mirap_checkpoint.pt` | every `checkpoint_every` epochs (default 1; 0: never), after the last epoch and when `max_hours` stops the run | the whole training state, kept after the run; `resume` continues from it |
 | `arrays/{train,valid,test}/` | XYZ input, once | the converted array datasets |
 
@@ -61,8 +62,34 @@ refit by L1 on every training frame and the result is saved
 as `mirap_final.pt`. There is no best checkpoint. The `final` screen lines
 (and `train.log`) give its MAE; `predict = true` writes its predictions with
 their MAE and RMSE. A run stopped by `max_hours` writes
-`mirap_final.pt` after its last epoch too; `resume` continues from
-`mirap_checkpoint.pt`.
+`mirap_final.pt` after its last epoch too, and `mirap train` returns 0 as for a finished
+run; `resume` continues from `mirap_checkpoint.pt`. `finished` of `result.json` tells
+the two apart.
+
+### `result.json`
+
+Written after every other file, whole; removed when a run starts in the directory. While
+it is missing the run goes on or was killed.
+
+```python
+import json
+
+result = json.load(open("run/result.json"))
+result["finished"], result["errors"]["valid"]["F_rmse"]   # meV/Å
+```
+
+| key | content |
+|---|---|
+| `finished` | all epochs of the input are done |
+| `epoch`, `epochs` | the epochs done and those of the input |
+| `stopped` | null, or `"max_hours"` |
+| `files` | the files written, relative to `out_dir` |
+| `lammps_error` | null, or why `mirap.txt` (MIRAP-X: `mirap_mliap.pt`) was not written |
+| `frames`, `atoms` | their numbers in the `train`, `valid` and `test` sets that exist |
+| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model, with magnetic moments also `M_mae`, `M_rmse`; `train` on the training sample; null where no frame has the label |
+| `units` | those of `E`, `F`, `S` and `M` |
+| `energy_references` | per element (eV) |
+| `seed`, `mirap`, `commit`, `torch`, `date` | the seed and the provenance |
 
 ### `loss.out`
 
@@ -95,17 +122,15 @@ loss and the training and validation MAEs over the epochs.
 |---|---|
 | `config` | the model configuration as a plain dictionary, resolved: every default is filled in (the readout lists, every message-layer key). It does not depend on the code's class names. |
 | `state_dict` | the weights, including the descriptor scaling and the energy references |
-| `meta` | provenance and results (below) |
+| `meta` | provenance (below) |
 
 `meta` holds `mirap` (version), `commit` (git commit of the source, `+` for
-local changes, or null), `torch` and `date`. Training adds:
+local changes, or null), `torch` and `date`. `mirap_final.pt` adds:
 
 | key | content |
 |---|---|
-| `epoch` | the epoch of the checkpoint |
-| `train`, `valid`, `test` | the errors of the final model: `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` over the whole set, unweighted (the energy per atom of each frame, every force component, the six independent stress components); `train` is the training sample. |
-| `units` | `{"E": "meV/atom", "F": "meV/Å", "S": "GPa"}` |
-| `refit` | the final refit of the energy references: `frames`, `median_change_meV`, `max_change_meV`, `max_change_element` |
+| `epoch` | the epochs done |
+| `epochs` | the epochs of the input; a run stopped by `max_hours` has done fewer |
 
 Released model files add `meta.info`, a model card (a dictionary that
 describes the model: its name, architecture, data and training). The

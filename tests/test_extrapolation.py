@@ -297,7 +297,17 @@ def test_float32_grades_follow_float64(model_file, active_set):
 
 def test_cli(tmp_path, model_file):
     aset, grades, out = (str(tmp_path / n) for n in ("a.pt", "g.npz", "o.xyz"))
-    assert mext.main(["build", model_file, DATA, "--out", aset]) == 0
+    rep, chosen = str(tmp_path / "a.json"), str(tmp_path / "c.npz")
+    assert mext.main(["build", model_file, DATA, "--out", aset, "--out-report", rep]) == 0
+    r = json.load(open(rep))
+    assert r["converged"] and r["n_frames"] == 24 and r["train_gamma_max"] <= r["tol"]
+    assert r["train_gamma_max"] == max(e["train_gamma_max"] for e in r["elements"].values())
+    assert all(0 < e["rank"] <= min(r["features"], e["atoms"]) for e in r["elements"].values())
+    assert sum(e["atoms"] for e in r["elements"].values()) == sum(f["natoms"] for f in read_xyz(DATA))
     assert mext.main(["grade", model_file, aset, DATA, "--out", grades]) == 0
     assert np.load(grades)["grade"].shape[0] == 24
-    assert mext.main(["select", model_file, aset, DATA, "--out", out, "--max-frames", "2"]) == 0
+    assert mext.main(["select", model_file, aset, DATA, "--out", out, "--max-frames", "2",
+                      "--out-grades", chosen, "--grade-min", "0.5"]) == 0
+    c = np.load(chosen)
+    assert len(c["index"]) == len(c["grade_at_choice"]) == 2 and len(c["grade"]) == 24
+    np.testing.assert_allclose(c["grade"], np.load(grades)["grade"])

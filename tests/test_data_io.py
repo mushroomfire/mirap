@@ -196,7 +196,7 @@ def _pairs(i, j, r):
 
 
 def test_the_neighbour_list_of_a_large_cell_matches_a_brute_force_search():
-    """Past 8e6 candidate pairs the list is built image by image."""
+    """Past 8e6 candidates the pairs come image by image."""
     rng = np.random.default_rng(1)
     cell = np.diag([20.0, 20.0, 20.0])
     n = 560
@@ -217,7 +217,37 @@ def test_the_neighbour_list_of_a_large_cell_matches_a_brute_force_search():
     assert _pairs(i[sel], j[sel], r[sel]) == sorted(ref)
 
 
-def test_the_neighbour_list_of_an_empty_neighbourhood_is_empty():
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("case", ["crystal", "skewed", "left-handed", "cluster", "coincident", "small cell"])
+def test_the_search_in_bins_gives_the_pairs_of_all_candidates_to_the_last_bit(case, dtype, monkeypatch):
+    rng = np.random.default_rng(3)
+    cell, n = np.diag([14.0, 11.0, 17.0]), 120
+    if case == "skewed":
+        cell = np.array([[12.0, 0, 0], [7.0, 11.0, 0], [-5.0, 6.0, 13.0]])
+    if case == "left-handed":
+        cell[0] *= -1.0
+    if case == "small cell":
+        cell, n = np.array([[2.5, 0, 0], [1.2, 2.1, 0], [0.0, 1.0, 3.0]]), 3       # shorter than the cutoff
+    pos = rng.uniform(-1.0, 2.0, (n, 3)) @ cell
+    if case == "cluster":
+        cell = np.diag([60.0] * 3)
+        pos = rng.normal(size=(n, 3)) * 2.0
+    if case == "coincident":
+        pos[60:] = pos[:60]
+    out = []
+    for limit in (10**9, 0):
+        monkeypatch.setattr("mirap.common.data.DENSE_CANDIDATES", limit)
+        out.append(build_neighbor_list_np(pos.astype(dtype), cell.astype(dtype), 4.5))
+    assert len(out[0][0]) > 0
+    for a, b in zip(*out):
+        assert a.dtype == b.dtype
+        np.testing.assert_array_equal(a, b)
+
+
+@pytest.mark.parametrize("dense", [True, False])
+def test_the_neighbour_list_of_an_empty_neighbourhood_is_empty(dense, monkeypatch):
+    if not dense:
+        monkeypatch.setattr("mirap.common.data.DENSE_CANDIDATES", 0)
     pos = np.array([[0.0, 0.0, 0.0]])
     i, j, r = build_neighbor_list_np(pos, np.diag([50.0] * 3), 3.0)
     assert len(i) == len(j) == 0 and r.shape == (0, 3)

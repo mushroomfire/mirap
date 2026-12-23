@@ -97,5 +97,35 @@ Conventions:
   architecture share it.
 
 The header `mirap 4` is the format version, the same for local models and for
-models with message layers (announced by `message_layers`). Both readers refuse
-any other header.
+models with message layers (announced by `message_layers`).
+
+## Models with magnetic moments
+
+A model with [`spin`](../guide/input-parameters.md#magnetic-moments-spin) has the
+header `mirap 5` and these further keywords. The Python reader takes both
+headers; the LAMMPS pair style reads `mirap 4` only and refuses the file.
+
+```text
+mirap 5                               instead of `mirap 4`: moments are an input
+..
+coef_ang ..
+spin S+1 W^s_0 .. W^s_S               channels of the spin moments of degree 0..S
+spin_quadrupole W_q                   channels of Q (0: none)
+spin_geometry G                       degree l >= 1 is contracted with G_l = min(G, W_l)
+                                      channels of the geometric moments
+spin_cutoff r_s                       (Å) a pair's spin radial functions end at
+                                      r^s_c = min(r_s, r_c), r_c the cutoff of its list
+coef_spin_rad T*T*K*(W^s_0+W_q)       [a][b][k][c]; radial list: degree 0, then Q
+coef_spin_ang T*T*K*W^s_1             [a][b][k][c]; angular list, degree l uses c < W^s_l
+                                      (S >= 1 only)
+spin_range T numbers                  (optional) the largest |m| of every element in the
+                                      training data (Bohr magneton); 0: it never had a
+                                      moment there. Without the line: not known
+mix ..
+features n_blocks                     the last block (after norm):
+  spin F                              the F features below, in this order
+```
+
+The input is the moment $\mathbf m_i$ of every atom (μB), the output besides the
+forces $-\partial E/\partial\mathbf m_i$ (eV/μB). The spin features are given term by
+term in the docstring of `mirap/export.py`.

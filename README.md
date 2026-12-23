@@ -27,9 +27,12 @@ simulations of large systems on GPUs.
 - **Training:** train on your own data, from a few thousand structures on one GPU to
   10⁸ structures on several GPUs; fine-tune a pretrained model; select new
   structures for DFT by active learning.
-- **Molecular dynamics:** `pair_style mirap/kk` for LAMMPS on NVIDIA and AMD GPUs,
-  one or many, and on CPUs; in Python, [MDAPY](https://github.com/mushroomfire/mdapy)
-  (`mdapy.calculators.MIRAP`, CPUs and GPUs) and an ASE calculator.
+- **Molecular dynamics:** [MDAPY](https://github.com/mushroomfire/mdapy), in Python, is
+  the MD platform with the most complete support: it runs every MIRAP model, X and
+  models with magnetic moments included, on CPUs and NVIDIA GPUs
+  ([how](https://mushroomfire.github.io/mirap/latest/md/mdapy/)). For LAMMPS there is
+  `pair_style mirap/kk`, on NVIDIA and AMD GPUs, one or many, and on CPUs; for ASE a
+  calculator.
 - **Pretrained models:** released with mirap, universal models for 89 elements in
   five sizes, from the fastest (S) to the most accurate (X), and models for organic
   molecules, ready to run or to fine-tune.

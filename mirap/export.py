@@ -82,7 +82,8 @@ b = Σ_k α_k b_k (:func:`merge_experts`) give the plain net of a composition.
 The envelope is the cosine one, χ(r) = ½ (cos(π r / r_c) + 1), with the
 angular amplitudes χ Σ_k C_kc f_k. The moments are normalised by the
 coordination, A_0 / sqrt(Σ_j χ² + 1/4) (radial list) and X / sqrt(Σ_j χ² + 1/4)
-(angular list). Any other header is refused.
+(angular list). The header is ``mirap 5`` for models with magnetic moments (below);
+any other is refused.
 
 **Message-passing layers** (MIRAP-MP, ``mirap/mp.py``): a model with message
 layers has them between ``q_inv_std`` and ``fitting``:
@@ -110,6 +111,61 @@ The moments are A_i[c, lm] = s_i⁻¹ Σ_j Φ^{t_i t_j}_c(r_ij) Y_lm(r̂_ij) h_j
 (``A[c, 00]`` without the harmonic), s_i = sqrt(Σ_j χ² + 1/4), over the pairs
 with r_ij < r_M; the
 fitting net then reads [q̂, m̂^(1), .., m̂^(n)] (its W_1 has D + Σ D_t rows).
+
+**Magnetic moments** (a model with ``spin``, mirap/spin.py): the header is
+``mirap 5``, and the file has the keywords
+
+    mirap 5                               instead of ``mirap 4``: moments are an input
+    ..
+    coef_ang ..
+    spin S+1 W^s_0 .. W^s_S               channels of the spin moments of degree 0..S
+    spin_quadrupole W_q                   channels of Q (0: none)
+    spin_geometry G                       degree l >= 1 is contracted with G_l = min(G, W_l)
+                                          channels of the geometric moments
+    spin_cutoff r_s                       (Å) a pair's spin radial functions end at
+                                          r^s_c = min(r_s, r_c), r_c the cutoff of its list
+    coef_spin_rad T*T*K*(W^s_0+W_q)       [a][b][k][c]; radial list: degree 0, then Q
+    coef_spin_ang T*T*K*W^s_1             [a][b][k][c]; angular list, degree l uses c < W^s_l
+                                          (S >= 1 only)
+    spin_range T numbers                  (optional) the largest |m| of every element in the
+                                          training data (Bohr magneton); 0: it never had a
+                                          moment there. Without the line: not known
+    mix ..
+    features n_blocks                     the last block (after norm):
+      spin F                              the F features below, in this order
+
+Input: the moment m_i (3 components, Bohr magneton) of every atom; output
+besides the forces: -dE/dm_i (eV per Bohr magneton). With the amplitudes
+Φ^s_c = χ(r; r^s_c) Σ_k C^{ab}_kc f_k(r; r^s_c) and the normalisers s_0, s_A of
+the geometric moments (their own cutoffs, no spin),
+
+    B_c[a]       = s_0⁻¹ Σ_j Φ^s_c m_j^a                   c < W^s_0, radial list
+    Q_c[ab]      = s_0⁻¹ Σ_j Φ^s_(W^s_0 + c) m_j^a m_j^b    c < W_q, radial list
+    B^l_c[M, a]  = s_A⁻¹ Σ_j Φ^s_c Y_lM(r̂) m_j^a           c < W^s_l, angular list
+    b^l_c[M]     = Σ_a m_i^a B^l_c[M, a]
+
+the F features are, with g(c, c') = 1 for c = c', √2 for c < c' (rows c, then
+c' >= c):
+
+    |m_i|², |m_i|⁴
+    m_i · B_c                             c = 0..W^s_0-1
+    g B_c · B_c'                          c <= c'
+    Q_c[xx] + Q_c[yy] + Q_c[zz]           c = 0..W_q-1
+    m_i^a Q_c[ab] m_i^b                   c = 0..W_q-1
+    for l = 1..S:
+      g Σ_{M,a} B^l_c[M, a] B^l_c'[M, a]  c <= c'
+      g Σ_M b^l_c[M] b^l_c'[M]            c <= c'
+      Σ_M b^l_c[M] A^l_c'[M]              c = 0..W^s_l-1, then c' = 0..G_l-1;
+                                          A^l: the normalised moments before ``mix``
+
+S <= L, W^s_l >= 1, W^s_l <= W^s_1 for l >= 2, W_q >= 0, G >= 0 (0: no b·A
+features), r_s > 0. The harmonics are those of the geometric moments; with a
+``takeover`` line the amplitudes see r_eff, as the other radial functions, and
+the directions the true r. ``mirap 5`` always has the spin keywords and one
+``spin F`` block, the last, with the F of its sizes; ``mirap 4`` has neither.
+The numbers have 17 significant digits (``mirap 4``: 11). With message layers
+the spin features are among their inputs, so -dE/dm reaches as far as the
+forces do.
 
 **Compressed files.** A file name ending in ``.xz``, ``.gz`` or ``.bz2`` is
 written and read compressed; ``pair_style mirap/kk`` reads such a file through
@@ -167,7 +223,8 @@ def message_coefficients(layer) -> np.ndarray:
 # Readout feature program
 
 def _feature_blocks(model: MIRAPModel) -> List[Tuple]:
-    return _readout_blocks(model.readout, True)
+    spin = [] if model.spin is None else [("spin", model.spin.dim())]
+    return _readout_blocks(model.readout, True) + spin
 
 
 def _readout_blocks(ro, norm: bool) -> List[Tuple]:
@@ -209,22 +266,26 @@ def _readout_blocks(ro, norm: bool) -> List[Tuple]:
 # ---------------------------------------------------------------------------
 # Writing
 
-def _num(xs) -> str:
-    return " ".join(f"{float(x):.10e}" for x in np.asarray(xs, dtype=np.float64).reshape(-1))
+def _num(xs, digits: int = 11) -> str:
+    return " ".join(f"{float(x):.{digits - 1}e}" for x in np.asarray(xs, dtype=np.float64).reshape(-1))
 
 
-def _write_readout(out: List[str], ro, W: Sequence[int], blocks: List[Tuple]):
+def _num17(xs) -> str:
+    return _num(xs, 17)
+
+
+def _write_readout(out: List[str], ro, W: Sequence[int], blocks: List[Tuple], num=_num):
     """The mix, probe and feature lines of a readout (``ro`` None: scalars
     only, a message layer with l_max 0)."""
     L = len(W) - 1
     for l in range(1, L + 1):
         m = ro.mix[l]
         mm = m.detach().double() if m.numel() else torch.zeros(W[l], W[l], dtype=torch.float64)
-        out.append(f"mix {l} {W[l]} " + _num(mm))
+        out.append(f"mix {l} {W[l]} " + num(mm))
     for l in range(1, L + 1):
         v = ro.probe[l]
         if v.numel():
-            out.append(f"probe {l} {W[l]} {ro.ranks[l]} " + _num(v.detach()))
+            out.append(f"probe {l} {W[l]} {ro.ranks[l]} " + num(v.detach()))
         else:
             out.append(f"probe {l} {W[l]} {W[l]}")
     out.append(f"features {len(blocks)}")
@@ -255,9 +316,11 @@ def _write_readout(out: List[str], ro, W: Sequence[int], blocks: List[Tuple]):
             out += [f"{i} {j} {k} {g:.17g}" for i, j, k, g in b[3]]
         elif kind == "norm":
             out.append("norm")
+        elif kind == "spin":
+            out.append(f"spin {b[1]}")
 
 
-def _write_message_layer(out: List[str], t: int, layer, d_in: int, sel: List[int]):
+def _write_message_layer(out: List[str], t: int, layer, d_in: int, sel: List[int], num=_num):
     """The ``message t`` block of layer ``layer`` (input size ``d_in``)."""
     mc = layer.mc
     W = list(layer.widths)
@@ -265,20 +328,20 @@ def _write_message_layer(out: List[str], t: int, layer, d_in: int, sel: List[int
     out.append(f"cutoff {layer.rc!r}")
     out.append(f"basis {mc.n_basis}")
     out.append(f"widths {len(W)} " + " ".join(map(str, W)))
-    out.append("coef " + _num(message_coefficients(layer)[np.ix_(sel, sel)]))
+    out.append("coef " + num(message_coefficients(layer)[np.ix_(sel, sel)]))
     H, k = mc.hidden, mc.channels
     out.append(f"feature_net {H} {k} {d_in}")
-    out.append("w1 " + _num(layer.w_h1.detach()))
-    out.append("b1 " + _num(layer.type_emb_h.detach()[sel]))
+    out.append("w1 " + num(layer.w_h1.detach()))
+    out.append("b1 " + num(layer.type_emb_h.detach()[sel]))
     if H > 0:
-        out.append("w2 " + _num(layer.w_h2.detach()))
+        out.append("w2 " + num(layer.w_h2.detach()))
     if layer.readout is None:
-        _write_readout(out, None, W, [("scalar", W[0])])
+        _write_readout(out, None, W, [("scalar", W[0])], num)
     else:
-        _write_readout(out, layer.readout, W, _readout_blocks(layer.readout, False))
+        _write_readout(out, layer.readout, W, _readout_blocks(layer.readout, False), num)
     out.append(f"descriptor {layer.dim}")
-    out.append("m_mean " + _num(layer.m_mean))
-    out.append("m_inv_std " + _num(layer.m_inv_std))
+    out.append("m_mean " + num(layer.m_mean))
+    out.append("m_inv_std " + num(layer.m_inv_std))
 
 
 @torch.no_grad()
@@ -293,9 +356,6 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
         raise NotImplementedError(
             "mirap.export: MIRAP-X (xnet) has no LAMMPS file format; run it through the "
             "ASE calculators")
-    if model.spin is not None:
-        raise NotImplementedError("mirap.export: pair_style mirap/kk has no magnetic moments yet (a model "
-                                  "with spin); run it through MIRAPCalculator")
     if model.charge is not None:
         raise NotImplementedError("mirap.export: pair_style mirap/kk has no charge states (a model with "
                                   "charge); run it through MIRAPCalculator")
@@ -315,26 +375,36 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
     W = list(ro.widths)
     L = len(W) - 1
     layers = model.mp_stack
-    out = ["mirap 4", f"types {T} " + " ".join(names[i] for i in sel)]
+    num = _num if model.spin is None else _num17
+    out = ["mirap 4" if model.spin is None else "mirap 5", f"types {T} " + " ".join(names[i] for i in sel)]
     if cfg.cutoff_radial_per_type:
         vals = [v for i in sel for v in (cfg.cutoff_radial_per_type[i], cfg.cutoff_angular_per_type[i])]
-        out.append(f"cutoff_per_type {T} " + _num(vals))
+        out.append(f"cutoff_per_type {T} " + num(vals))
     else:
         out.append(f"cutoff {cfg.cutoff_radial} {cfg.cutoff_angular}")
     out.append(f"basis {model.n_basis}")
     out.append(f"widths {L + 1} " + " ".join(map(str, W)))
     for tag in ("rad", "ang"):
-        out.append(f"coef_{tag} " + _num(pair_coefficients(model, tag)[np.ix_(sel, sel)]))
-    _write_readout(out, ro, W, _feature_blocks(model))
+        out.append(f"coef_{tag} " + num(pair_coefficients(model, tag)[np.ix_(sel, sel)]))
+    if model.spin is not None:
+        sp = model.spin
+        rs = sp.sc.cutoff if sp.sc.cutoff is not None else max(cfg.cutoff_radial, cfg.cutoff_angular)
+        out.append(f"spin {len(sp.widths)} " + " ".join(map(str, sp.widths)))
+        out += [f"spin_quadrupole {sp.wq}", f"spin_geometry {sp.sc.geometry}", f"spin_cutoff {float(rs)!r}"]
+        for tag, name in (("spr", "rad"), ("spa", "ang"))[:2 if sp.l_max else 1]:
+            out.append(f"coef_spin_{name} " + num(pair_coefficients(model, tag)[np.ix_(sel, sel)]))
+        if sp.range is not None:
+            out.append("spin_range " + num([sp.range[i] for i in sel]))
+    _write_readout(out, ro, W, _feature_blocks(model), num)
     D = model.dim
     out.append(f"descriptor {D}")
-    out.append("q_mean " + _num(model.q_mean))
-    out.append("q_inv_std " + _num(model.q_inv_std))
+    out.append("q_mean " + num(model.q_mean))
+    out.append("q_inv_std " + num(model.q_inv_std))
     # message layers: layer t reads [q̂, m̂^(1), .., m̂^(t-1)], the net all of them
     if layers:
         out.append(f"message_layers {len(layers)}")
     for t, layer in enumerate(layers):
-        _write_message_layer(out, t + 1, layer, D, sel)
+        _write_message_layer(out, t + 1, layer, D, sel, num)
         D += layer.dim
     H = list(cfg.neurons)
     experts = sorted(cfg.expert_layers)
@@ -346,27 +416,27 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
         # an expert layer: its K blocks (W_k, b_k) in turn
         for wk, bk in (zip(w.double(), b.double()) if w.dim() == 3 else [(w.double(), b.double())]):
             if n == 0:                                         # (D + E, H_1): b_1 per element
-                out.append(_num(wk[:D]))
-                out.append(_num((emb @ wk[D:] + bk)[sel]))     # (T, H_1)
+                out.append(num(wk[:D]))
+                out.append(num((emb @ wk[D:] + bk)[sel]))     # (T, H_1)
             else:
-                out.append(_num(wk))
-                out.append(_num(bk))
-    out.append(_num(model.w_out[sel]))
-    out.append(_num(model.e_ref[sel]))
+                out.append(num(wk))
+                out.append(num(bk))
+    out.append(num(model.w_out[sel]))
+    out.append(num(model.e_ref[sel]))
     if cfg.readout_linear:
-        out.append("linear " + _num(model.lin_w.double()[sel]))
+        out.append("linear " + num(model.lin_w.double()[sel]))
     if experts:
         g = [model.mole_emb.double()[sel]] + [getattr(model, k).double() for k in
                                               ("mole_w1", "mole_b1", "mole_w2", "mole_b2")]
-        out.append(f"gate {g[0].shape[1]} {g[1].shape[1]} " + " ".join(_num(x) for x in g))
+        out.append(f"gate {g[0].shape[1]} {g[1].shape[1]} " + " ".join(num(x) for x in g))
     if model.has_zbl:
         z = torch.cat([torch.stack([model.zbl_zizj_pair, model.zbl_a_inv_pair,
                                     model.zbl_rc_inner_pair, model.zbl_rc_outer_pair], -1),
                        _zbl_para(model)], -1).double()             # (T, T, 12)
-        out.append("zbl " + _num(z[sel][:, sel]))
+        out.append("zbl " + num(z[sel][:, sel]))
     if model.has_takeover:
         w = torch.stack([model.takeover_rin_pair, model.takeover_rout_pair], -1).double()   # (T, T, 2)
-        out.append("takeover " + _num(w[sel][:, sel]))
+        out.append("takeover " + num(w[sel][:, sel]))
     out.append("end")
     with open_model_file(path, "w") as f:
         f.write("\n".join(out) + "\n")
@@ -462,6 +532,8 @@ def _read_readout(tk: _Tokens, L: int):
                                                  for _ in range(nnz)]))
         elif kind == "norm":
             blocks.append(("norm",))
+        elif kind == "spin":
+            blocks.append(("spin", tk.int()))
         else:
             raise ValueError(f"unknown feature block {kind!r}")
     return mix, probe, blocks
@@ -505,15 +577,55 @@ def _read_message_layer(tk: _Tokens, t: int, T: int) -> Dict:
     return lay
 
 
+def _spin_dim(W: Sequence[int], wq: int, geometry: int, widths: Sequence[int]) -> int:
+    """The number F of spin features (``widths``: those of the geometric moments)."""
+    tri = [w * (w + 1) // 2 for w in W]
+    return (2 + W[0] + tri[0] + 2 * wq
+            + sum(2 * tri[l] + W[l] * min(geometry, widths[l]) for l in range(1, len(W))))
+
+
+def _read_spin(tk: _Tokens, T: int, K: int, widths: Sequence[int]) -> Dict:
+    """The spin keywords (see the module docstring)."""
+    def need(ok: bool, what: str):
+        if not ok:
+            raise ValueError(f"MIRAP model file: {what}")
+
+    tk.expect("spin")
+    W = [tk.int() for _ in range(tk.int())]
+    need(1 <= len(W) <= len(widths), f"spin degrees up to {len(W) - 1}, the model's end at {len(widths) - 1}")
+    need(min(W) >= 1 and all(w <= W[1] for w in W[2:]), f"spin channels {W}: at least 1, W_l <= W_1")
+    tk.expect("spin_quadrupole")
+    wq = tk.int()
+    tk.expect("spin_geometry")
+    geometry = tk.int()
+    need(wq >= 0 and geometry >= 0, "spin_quadrupole and spin_geometry must not be negative")
+    tk.expect("spin_cutoff")
+    rc = tk.float()
+    need(0.0 < rc < math.inf, "spin_cutoff must be positive and finite")
+    sp = {"W": W, "wq": wq, "geometry": geometry, "rc": rc, "coef_ang": None, "range": None,
+          "F": _spin_dim(W, wq, geometry, widths)}
+    tk.expect("coef_spin_rad")
+    sp["coef_rad"] = tk.floats(T * T * K * (W[0] + wq)).reshape(T, T, K, W[0] + wq)
+    if len(W) > 1:
+        tk.expect("coef_spin_ang")
+        sp["coef_ang"] = tk.floats(T * T * K * W[1]).reshape(T, T, K, W[1])
+    if tk.peek() == "spin_range":
+        tk.word()
+        sp["range"] = tk.floats(T)
+        need(bool(np.all((sp["range"] >= 0) & np.isfinite(sp["range"]))), "spin_range: one moment >= 0 per element")
+    return sp
+
+
 def read_mirap(path: str) -> Dict:
     """Parse an exported file into a dict of numpy arrays and index tables."""
     with open_model_file(path) as f:
         tk = _Tokens(f.read())
     tk.expect("mirap")
     version = tk.int()
-    if version != 4:
-        raise ValueError(f"MIRAP model file: unsupported header 'mirap {version}': only 'mirap 4' is "
-                         "read (re-export the model with this version of mirap)")
+    if version not in (4, 5):
+        raise ValueError(f"MIRAP model file: unsupported header 'mirap {version}': only 'mirap 4' and "
+                         "'mirap 5' (magnetic moments) are read (re-export the model with this version of "
+                         "mirap)")
     m = {}
     tk.expect("types")
     T = tk.int()
@@ -535,7 +647,12 @@ def read_mirap(path: str) -> Dict:
     m["coef_rad"] = tk.floats(T * T * K * W[0]).reshape(T, T, K, W[0])
     tk.expect("coef_ang")
     m["coef_ang"] = tk.floats(T * T * K * W[1]).reshape(T, T, K, W[1])
+    m["spin"] = _read_spin(tk, T, K, W) if version == 5 else None
     m["mix"], m["probe"], blocks = _read_readout(tk, L)
+    spin_blocks = [(k, b[1]) for k, b in enumerate(blocks) if b[0] == "spin"]
+    if spin_blocks != ([] if version == 4 else [(len(blocks) - 1, m["spin"]["F"])]):
+        raise ValueError("MIRAP model file: 'mirap 5' has one 'spin F' feature block, the last, with the F of "
+                         "its spin keywords; 'mirap 4' has none")
     tk.expect("descriptor")
     D = tk.int()
     tk.expect("q_mean")
@@ -617,6 +734,11 @@ def select_elements(m: Dict, elements: Sequence[str]) -> Dict:
                coef_rad=m["coef_rad"][ix], coef_ang=m["coef_ang"][ix],
                zbl=None if m.get("zbl") is None else m["zbl"][ix],
                takeover=None if m.get("takeover") is None else m["takeover"][ix])
+    if m.get("spin") is not None:
+        out["spin"] = dict(m["spin"], **{k: m["spin"][k][ix] for k in ("coef_rad", "coef_ang")
+                                         if m["spin"][k] is not None})
+        if m["spin"]["range"] is not None:
+            out["spin"]["range"] = m["spin"]["range"][sel]
     if m["rc_per_type"] is not None:
         out["rc_per_type"] = m["rc_per_type"][sel]
         out["rc"] = tuple(out["rc_per_type"].max(0))
@@ -682,15 +804,18 @@ def _takeover(m: Dict, r, ta, tb):
 
 
 def energy_from_file(m: Dict, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
-                     types, tap: Optional[Dict] = None) -> torch.Tensor:
+                     types, tap: Optional[Dict] = None, spins=None) -> torch.Tensor:
     """Per-atom energies from the parsed file, written the way the kernel
     computes them (per-pair coefficient tables, feature program). Torch ops,
     so forces follow by autograd for testing. ``types`` are all atoms of the
     structure: a model with experts is merged for their composition.
     ``tap``: a dict that a model with one message layer fills like
-    :class:`mirap.mp.MessagePassing` (for :func:`mirap.model.message_virial`)."""
+    :class:`mirap.mp.MessagePassing` (for :func:`mirap.model.message_virial`).
+    ``spins``: the (N, 3) magnetic moments (a ``mirap 5`` file)."""
     from .harmonics import real_harmonics
     dt = rij_rad.dtype
+    if m.get("spin") is not None and spins is None:
+        raise ValueError("a 'mirap 5' model needs the magnetic moments of the atoms (spins)")
     def t(a):
         return torch.as_tensor(a, dtype=dt)
     if m["fit"].get("experts"):
@@ -728,7 +853,11 @@ def energy_from_file(m: Dict, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
     sa = torch.sqrt(da + 0.25)
     A0 = A0 / s0.unsqueeze(-1)
     X = [None] + [x / sa.view(-1, 1, 1) for x in X[1:]]
-    feats = _program(m, A0, X, [s0, sa], N, dt)
+    sf = []
+    if m.get("spin") is not None:
+        sf = _spin_features(m["spin"], m["K"], spins, (r, rc_r, pi_rad, pj_rad), (rae, rc_a, pi_ang, pj_ang),
+                            y, types, s0, sa, X)
+    feats = _program(m, A0, X, [s0, sa], N, dt, sf)
     q = (torch.stack(feats, -1) - t(m["q_mean"])) * t(m["q_inv_std"])
     # message layers: layer t reads [q̂, m̂^(1), .., m̂^(t-1)], the net all of them
     reps = [q]
@@ -805,10 +934,57 @@ def _message_layer(m: Dict, lay: Dict, x, types, rij, pi, pj, takeover=None, tap
     return (torch.stack(feats, -1) - t(lay["m_mean"])) * t(lay["m_inv_std"])
 
 
-def _program(m: Dict, A0, X, extra, N: int, dt) -> List[torch.Tensor]:
+def _spin_features(sp: Dict, K: int, mom, radial, angular, y, types, s0, sa, X) -> List[torch.Tensor]:
+    """The features of a ``spin`` block, as the module docstring writes them.
+    ``radial``, ``angular``: (distance, cutoff, i, j) of the pairs of the two
+    lists; ``y``: the harmonics of the angular pairs; ``X``: the normalised
+    geometric moments."""
+    dt, N = mom.dtype, mom.shape[0]
+
+    def amplitudes(coef, pairs):
+        r, rc, pi, pj = pairs
+        rc = torch.clamp(torch.as_tensor(rc, dtype=dt), max=sp["rc"])
+        C = torch.as_tensor(coef, dtype=dt)[types[pi], types[pj]]                 # (P, K, C)
+        return (_cheb(r, rc, K).unsqueeze(-1) * C).sum(1) * _env(r, rc).unsqueeze(-1)
+
+    def total(pi, term, s):
+        z = torch.zeros((N,) + tuple(term.shape[1:]), dtype=dt).index_add(0, pi, term)
+        return z / s.view((N,) + (1,) * (term.dim() - 1))
+
+    def pairs_of(x, w):
+        """g Σ x_c x_c' of (N, w, ·), c <= c'."""
+        return [(1.0 if c == d else math.sqrt(2.0)) * (x[:, c] * x[:, d]).sum(1)
+                for c in range(w) for d in range(c, w)]
+
+    W, wq = sp["W"], sp["wq"]
+    pi, pj = radial[2:]
+    phi, mj = amplitudes(sp["coef_rad"], radial), mom[pj]
+    B = total(pi, torch.einsum("pc,pa->pca", phi[:, :W[0]], mj), s0)
+    Q = total(pi, torch.einsum("pc,pa,pb->pcab", phi[:, W[0]:], mj, mj), s0)
+    m2 = (mom ** 2).sum(1)
+    out = [m2, m2 ** 2]
+    out += [(mom * B[:, c]).sum(1) for c in range(W[0])]
+    out += pairs_of(B, W[0])
+    out += [Q[:, c, 0, 0] + Q[:, c, 1, 1] + Q[:, c, 2, 2] for c in range(wq)]
+    out += [torch.einsum("na,nab,nb->n", mom, Q[:, c], mom) for c in range(wq)]
+    if len(W) == 1:
+        return out
+    pi, pj = angular[2:]
+    phi, mj = amplitudes(sp["coef_ang"], angular), mom[pj]
+    for l in range(1, len(W)):
+        Bl = total(pi, torch.einsum("pc,pk,pa->pcka", phi[:, :W[l]], y[:, l * l:(l + 1) ** 2], mj), sa)
+        b = torch.einsum("na,ncka->nck", mom, Bl)
+        out += pairs_of(Bl.flatten(2), W[l])
+        out += pairs_of(b, W[l])
+        out += [(b[:, c] * X[l][:, :, d]).sum(1) for c in range(W[l])
+                for d in range(min(sp["geometry"], X[l].shape[2]))]
+    return out
+
+
+def _program(m: Dict, A0, X, extra, N: int, dt, spin=()) -> List[torch.Tensor]:
     """The feature program of a readout (``m``: its mix, probe and blocks)
     on the normalised scalars A0 (N, W_0) and moments X[l] (N, 2l+1, W_l);
-    ``extra``: the values of a ``norm`` block."""
+    ``extra``, ``spin``: the values of a ``norm`` and of a ``spin`` block."""
     def t(a):
         return torch.as_tensor(a, dtype=dt)
     L = len(X) - 1
@@ -843,6 +1019,8 @@ def _program(m: Dict, A0, X, extra, N: int, dt) -> List[torch.Tensor]:
                                  for i, j, k, g in b[3]))
         elif kind == "norm":
             feats += extra
+        elif kind == "spin":
+            feats += spin
     return feats
 
 
@@ -886,6 +1064,9 @@ def main(argv: List[str] = None):
     print(f"wrote {argv[1]}: {len(names)} elements "
           f"({' '.join(names) if len(names) <= 12 else ' '.join(names[:12]) + ' ...'}), "
           f"descriptor D = {model.dim}" + note)
+    if model.spin is not None:
+        print("note: a model with magnetic moments ('mirap 5'): pair_style mirap/kk does not read it")
+        return 0
     from .envelope import check
     why = check(model)
     if why:
