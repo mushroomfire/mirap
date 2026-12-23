@@ -123,6 +123,8 @@ class MIRAPLammps(MLIAPUnified):
         super().__init__()
         if model.spin is not None:
             raise NotImplementedError("mirap ML-IAP: no magnetic moments yet (a model with spin)")
+        if model.charge is not None:
+            raise NotImplementedError("mirap ML-IAP: no charge states (a model with charge)")
         self.base = model.double().cpu().eval()
         self.dtype = dtype
         self.composition = composition

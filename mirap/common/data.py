@@ -200,6 +200,18 @@ def _find_scalar(comment: str, key: str):
         start = i + 1
 
 
+def known_charges(q, neutral_default: bool, where: str = "") -> np.ndarray:
+    """The total charges ``q`` of frames, NaN (or None) where a frame does not
+    give one: an error, or 0 with ``neutral_default``."""
+    q = np.array(q, dtype=np.float64)
+    missing = np.isnan(q)
+    if missing.any() and not neutral_default:
+        raise ValueError(f"{where + ': ' if where else ''}{int(missing.sum())} of {missing.size} frames without the "
+                         "key charge (the total charge of the cell in e, 0 if neutral), which a model with charge "
+                         "needs; charge = {neutral_default = true, ...} takes them as neutral")
+    return np.where(missing, 0.0, q)
+
+
 def _parse_comment(comment: str, natoms: int, energy_key: str = "energy") -> Dict:
     """Parse extended XYZ comment line with strict-mode validation.
 
@@ -210,6 +222,11 @@ def _parse_comment(comment: str, natoms: int, energy_key: str = "energy") -> Dic
         vacuum box by the user before loading).
       - Energy tag name is configurable via ``energy_key`` (default "energy");
         if missing, the frame simply has no energy (handled downstream).
+      - ``charge``: the total charge of the cell in e (positive: electrons
+        removed), read by models with charge (:func:`known_charges`).
+      - ``host_gap``: the band gap (eV) of a frame without defects, and
+        ``vbm``: its valence band maximum (eV; the zero of the raw energies);
+        read by the same models (:func:`mirap.charge.host_deficit`).
       - ``virial="..."`` and ``stress="..."`` are optional but, when present,
         must have exactly 9 components. If both are given, virial wins.
         stress (eV/A**3) is converted to virial (eV) as
@@ -232,6 +249,14 @@ def _parse_comment(comment: str, natoms: int, energy_key: str = "energy") -> Dic
     e_val = _find_scalar(comment, energy_key)
     if e_val is not None:
         frame["energy"] = float(e_val)
+
+    q_val = _find_scalar(comment, "charge")
+    if q_val is not None:
+        frame["charge"] = float(q_val)
+    for key in ("host_gap", "vbm"):
+        val = _find_scalar(comment, key)
+        if val is not None:
+            frame[key] = float(val)
 
     # per-frame weight of the training objective (default 1): the frame's
     # energy, force and virial squared errors count w times

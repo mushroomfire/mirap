@@ -9,8 +9,10 @@ import dataclasses
 import os
 import re
 import sys
+import tomllib
 
 from mirap import inputs
+from mirap.charge import ChargeConfig
 from mirap.model import MIRAPConfig
 from mirap.mp import MPConfig
 from mirap.train import TrainConfig, check_validation
@@ -32,11 +34,14 @@ def test_the_reference_lists_every_key_and_loads():
     text = open(REF).read()
     parts = re.split(r"^(?:# )?\[{1,2}([\w.]+)\]{1,2}$", text, flags=re.M)
     tables = dict(zip(parts[1::2], parts[2::2]))
-    for table, cls, skip in (("model", MIRAPConfig, {"mp", "xnet"}), ("model.mp", MPConfig, ()),
-                             ("model.xnet", XConfig, ()), ("train", TrainConfig, {"train_sets"})):
+    for table, cls, skip in (("model", MIRAPConfig, {"mp", "xnet", "charge"}), ("model.mp", MPConfig, ()),
+                             ("model.xnet", XConfig, ()), ("model.charge", ChargeConfig, ()),
+                             ("train", TrainConfig, {"train_sets"})):
         for f in dataclasses.fields(cls):
             if f.name not in skip:
                 assert re.search(rf"^(?:# )?{f.name} =", tables[table], re.M), (table, f.name)
+    keys = "\n".join(re.findall(r"^# (\w+ = .*)$", tables["model.charge"], re.M))
+    ChargeConfig.from_dict(tomllib.loads(keys)).validate()
     d = inputs.read(REF)
     MIRAPConfig.from_dict(d["model"]).validate()
     check_validation(TrainConfig.from_dict(d["train"]))

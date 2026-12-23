@@ -296,6 +296,9 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
     if model.spin is not None:
         raise NotImplementedError("mirap.export: pair_style mirap/kk has no magnetic moments yet (a model "
                                   "with spin); run it through MIRAPCalculator")
+    if model.charge is not None:
+        raise NotImplementedError("mirap.export: pair_style mirap/kk has no charge states (a model with "
+                                  "charge); run it through MIRAPCalculator")
     from .envelope import limits
     why = limits(model)
     if why:

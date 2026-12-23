@@ -131,6 +131,58 @@ preset = "M"
 # pair's angular cutoff. Unset by default; e.g.:
 # cutoff_angular_per_type = [5.0, 4.6, 4.8]
 
+# ---- the total charge of the cell as an input: uncomment the table. Not together with
+# [model.xnet].
+#
+# [model.charge]
+
+#
+# ---- commonly set
+#
+# `"integer"`: whole electrons on donor and acceptor levels that depend on the environment, with
+# their screened Coulomb energy. `"equilibrated"`: atomic charges that minimise a quadratic energy.
+# `"embedding"`: the total charge as a feature of every atom, without atomic charges and Coulomb
+# energy.
+# method = "integer"
+#
+# The static dielectric constant of the material. Required except for `"embedding"`. Unset by
+# default; e.g.:
+# dielectric = 5.7
+#
+# The sum over the charge states. `"all"`: every state of the cell, for up to about five defects.
+# `"defects"`: for up to about 30 defects; exact within each defect and for two near ones, otherwise
+# the positions of electrons in different defects are uncorrelated. Limits of `"defects"`: the
+# energy of the cell can be off by about 1 meV, also in cells with an edge of about 7 Å, and by
+# several meV with many charged defects about 5 Å apart; where three or more defects come within
+# about 5 Å of each other and merge into one, it can jump by several meV. `"integer"` only.
+# states = "all"
+#
+# A frame without the key `charge`: `false`, an error; `true`, a neutral cell.
+# neutral_default = false
+
+#
+# ---- advanced: best left at the default
+#
+# Gaussian width of the atomic charges (Å).
+# width = 1.0
+#
+# Electronic temperature kT of the charge states (eV). Where the lowest state changes, the energy
+# and the charges go over smoothly within a few kT of energy difference. A smaller value makes the
+# change sharper, so dynamics through it need shorter steps. A charge that g equal atoms share has
+# the entropy term -kT ln g. `"integer"` only.
+# smearing = 0.05
+#
+# Hidden layers of the net of the levels.
+# neurons = [64]
+#
+# Smallest energy of moving an electron between two atoms at the start of the training (eV; the
+# largest `host_gap` of the data if that is more). `"integer"` only.
+# gap = 4.0
+#
+# Range of the learned part of the interaction of two charges beside the Coulomb energy (Å; 0:
+# none). `"integer"` only.
+# pair_cutoff = 4.5
+
 # ---- message layers (the MP tiers): uncomment the table; leave it out for a
 # local model. Not together with [model.xnet].
 #
@@ -294,6 +346,11 @@ out_dir = "run"
 # Models with `spin`: weight of the mean per-atom norm of the magnetic-force error (eV/μB).
 # lambda_m = 20.0
 
+# Models with `charge`, method `"integer"`: weight of the depth (eV, mean per atom) to which the
+# levels of the atoms of frames without defects (the key `host_gap` of the training data) lie inside
+# the band gap; the term is zero once they are outside.
+# lambda_host = 5.0
+
 # `"squared"`: the energy term is the squared energy error per atom over twice its running MAE, so a
 # frame k times worse than the typical one is weighed k times as much (rare configurations with
 # large errors, e.g. a defect path among many bulk frames); the `lambda_e` of an MAE run applies
@@ -358,8 +415,9 @@ out_dir = "run"
 # max_hours = 0.0
 
 # Start from this checkpoint: its architecture, weights, descriptor scaling and element references.
-# The `[model]` table may then be omitted; if given, it must equal the checkpoint's. The optimiser
-# and the schedule start afresh. Unset by default; e.g.:
+# The `[model]` table may then be omitted; if given, it must equal the checkpoint's, but may add
+# `spin` or `charge` to a checkpoint without them. The optimiser and the schedule start afresh.
+# Unset by default; e.g.:
 # init_from = "mirap_final.pt"
 
 # Parameters not to train: name prefixes, or the groups `"descriptor"`, `"fitting"` (fitting network

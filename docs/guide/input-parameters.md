@@ -260,6 +260,27 @@ use `mole_experts = 8`.
 |---|---|---|
 | `spin` | `null` | `true` or a table: the atoms' magnetic moments (the column `magmoms` of the [training data](training-data.md#magnetic-moments)) are an input of the model beside the positions, and the model gives the magnetic forces $-\partial E/\partial\mathbf m_i$. The energy does not change when all moments are rotated or reversed together (no spin–orbit coupling). With or without message layers (`mp`) and experts, not with MIRAP-X. The keys of the table: `widths` `[8, 4, 3]`, the channels of the moments of the neighbours per degree $l$; `quadrupole` `2`, the channels of the second-order term (0: none); `geometry` `4`, the geometric channels that the angular ones are contracted with. `cutoff` `null`, the moments of the neighbours within this distance only (Å; `null`: the model's cutoffs): small cells do not tell a far neighbour from the periodic image of a near one, so it should end where the images of the training cells begin. `null`: without moments. |
 
+### Total charge (`charge`)
+
+| key | default | meaning |
+|---|---|---|
+| `charge` | `null` | A table (`[model.charge]`, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. `null`: without charge. |
+
+`[model.charge]` needs the key `charge` of the frames ([training data](training-data.md#total-charge)). It is
+combined with message layers (`mp`), experts and `spin`, not with MIRAP-X, and is trained without `compile`. The keys:
+
+| key | default | meaning |
+|---|---|---|
+| `method` | `"integer"` | `"integer"`: whole electrons on donor and acceptor levels that depend on the environment, with their screened Coulomb energy. `"equilibrated"`: atomic charges that minimise a quadratic energy. `"embedding"`: the total charge as a feature of every atom, without atomic charges and Coulomb energy. |
+| `dielectric` | `null` | The static dielectric constant of the material. Required except for `"embedding"`. |
+| `width` | `1.0` | Gaussian width of the atomic charges (Å). |
+| `smearing` | `0.05` | Electronic temperature kT of the charge states (eV). Where the lowest state changes, the energy and the charges go over smoothly within a few kT of energy difference. A smaller value makes the change sharper, so dynamics through it need shorter steps. A charge that g equal atoms share has the entropy term -kT ln g. `"integer"` only. |
+| `states` | `"all"` | The sum over the charge states. `"all"`: every state of the cell, for up to about five defects. `"defects"`: for up to about 30 defects; exact within each defect and for two near ones, otherwise the positions of electrons in different defects are uncorrelated. Limits of `"defects"`: the energy of the cell can be off by about 1 meV, also in cells with an edge of about 7 Å, and by several meV with many charged defects about 5 Å apart; where three or more defects come within about 5 Å of each other and merge into one, it can jump by several meV. `"integer"` only. |
+| `neurons` | `[64]` | Hidden layers of the net of the levels. |
+| `gap` | `4.0` | Smallest energy of moving an electron between two atoms at the start of the training (eV; the largest `host_gap` of the data if that is more). `"integer"` only. |
+| `pair_cutoff` | `4.5` | Range of the learned part of the interaction of two charges beside the Coulomb energy (Å; 0: none). `"integer"` only. |
+| `neutral_default` | `false` | A frame without the key `charge`: `false`, an error; `true`, a neutral cell. |
+
 ### Message passing (`mp`)
 
 `[model.mp]` adds message layers: each atom passes a feature vector
@@ -379,6 +400,7 @@ are split over the sets in proportion to their share of an epoch.
 | `lambda_f` | `20.0` | Weight of the mean per-atom force-error norm. |
 | `lambda_v` | `5.0` | Weight of the virial MAE per atom (six components). |
 | `lambda_m` | `20.0` | Models with `spin`: weight of the mean per-atom norm of the magnetic-force error (eV/μB). |
+| `lambda_host` | `5.0` | Models with `charge`, method `"integer"`: weight of the depth (eV, mean per atom) to which the levels of the atoms of frames without defects (the key `host_gap` of the [training data](training-data.md#total-charge)) lie inside the band gap; the term is zero once they are outside. |
 | `energy_loss` | `"mae"` | `"squared"`: the energy term is the squared energy error per atom over twice its running MAE, so a frame k times worse than the typical one is weighed k times as much (rare configurations with large errors, e.g. a defect path among many bulk frames); the `lambda_e` of an MAE run applies unchanged. |
 | `force_loss` | `"mae"` | `"squared"`: the force term is the squared per-atom force-error norm over twice its running mean, so an atom k times worse than the typical one is weighed k times as much (e.g. the one defect atom of a large cell, whose error the mean over the atoms hides); `lambda_f` applies unchanged. |
 | `stage2_start` | `0.0` | Second stage from this fraction of the training steps on: `lambda_e` × `stage2_energy_factor`, the cosine schedule continuing; `0` = one stage. |
@@ -404,7 +426,7 @@ are split over the sets in proportion to their share of an epoch.
 
 | key | default | meaning |
 |---|---|---|
-| `init_from` | `null` | Start from this checkpoint: its architecture, weights, descriptor scaling and element references. The `[model]` table may then be omitted; if given, it must equal the checkpoint's. The optimiser and the schedule start afresh. |
+| `init_from` | `null` | Start from this checkpoint: its architecture, weights, descriptor scaling and element references. The `[model]` table may then be omitted; if given, it must equal the checkpoint's, but may add `spin` or `charge` to a checkpoint without them. The optimiser and the schedule start afresh. |
 | `init_scaling` | `"keep"` | `"keep"`: the checkpoint's descriptor scaling. `"recalibrate"`: a new scaling from the new data, folded into the first fitting layer (the function is unchanged). Not for models with message layers. |
 | `init_energy_ref` | `"refit"` | `"refit"`: refit the element references of the loaded model on the new training data before the first step (L1). `"keep"`: the checkpoint's. |
 | `md_envelope` | `true` | Stop before training when `pair_style mirap/kk` would not run the architecture on its fast path (`mirap.envelope`: degrees up to 4, at most 12 radial basis functions and 32 channels and probe ranks per degree ≥ 1, at most 32 feature blocks, the backward's work lists within the kernel's tables). `false` trains such an architecture anyway; in LAMMPS it then runs on the generic kernels, slower. The hard limits ([Limits](#limits)) are checked whatever this says. |

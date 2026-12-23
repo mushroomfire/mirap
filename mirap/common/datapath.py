@@ -10,7 +10,7 @@ import os
 import torch
 import numpy as np
 from typing import List, Dict
-from .data import build_neighbor_list_np, cutoff_pair_table, pair_cutoff_np
+from .data import build_neighbor_list_np, cutoff_pair_table, known_charges, pair_cutoff_np
 
 
 def search_neighbors_batched(pos, cell_b, nat, off, rc, dtype):
@@ -158,6 +158,13 @@ class StreamDataStore:
                 [np.asarray(s["mforces"]).reshape(-1, 3) if "mforces" in s
                  else np.zeros((s["natoms"], 3)) for s in structures]).astype(np_dtype, copy=False))
 
+        # a model with charge: the total charges, positions and cells
+        self.has_charge = self.n > 0 and all("charge" in s for s in structures)      # (all or none)
+        if self.has_charge:
+            self._q_t = torch.tensor([s["charge"] for s in structures], dtype=dtype)
+            self._x_all = torch.from_numpy(np.concatenate([s["positions"] for s in structures])).to(dtype)
+            self._c_all = torch.from_numpy(np.stack([s["cell"] for s in structures])).to(dtype)
+
         v_parts = []
         for s in structures:
             if "virial" in s:
@@ -183,6 +190,18 @@ class StreamDataStore:
         self._energy_t = torch.tensor(self.energy, dtype=dtype)
         self._w_t = torch.tensor(self.weight, dtype=dtype)
         self._nat_t = torch.from_numpy(self._nat)
+
+    def composition_energy(self, num_types: int):
+        """As :meth:`mirap.arraydata.ArrayStore.composition_energy` with the
+        columns of the charge."""
+        rows = [i for i in range(self.n) if self.has_energy_flag[i]]
+        at = self._at_all.numpy()
+        counts = np.zeros((len(rows), num_types + 2))
+        for k, i in enumerate(rows):
+            counts[k, :num_types] = np.bincount(at[self._nat_cum[i]:self._nat_cum[i + 1]], minlength=num_types)
+            q = float(self._q_t[i])
+            counts[k, num_types:] = max(q, 0.0), max(-q, 0.0)
+        return counts, np.asarray([self.energy[i] for i in rows], dtype=np.float64)
 
     def _cat(self, t, indices, cum):
         """Concatenate the per-frame slices of ``t`` for ``indices`` (CPU)."""
@@ -285,6 +304,9 @@ class StreamDataStore:
             "has_f": bool(self._f_flag_t[idx_t].any()),
             "has_v": bool(self._v_flag_t[idx_t].any()),
         })
+        if self.has_charge:
+            out.update({"charge": _stage(self._q_t[idx_t]), "cells": _stage(self._c_all[idx_t]),
+                        "positions": _stage(self._cat(self._x_all, idx, self._nat_cum))})
         if self.has_magmoms:
             out.update({
                 "magmoms": _stage(self._cat(self._m_all, idx, self._nat_cum)),
@@ -297,6 +319,7 @@ class StreamDataStore:
              "volumes", "pair_i_rad", "pair_j_rad", "rij_rad", "pair_i_ang",
              "pair_j_ang", "rij_ang")
     _SPIN_KEYS = ("magmoms", "mforces", "mforce_mask")
+    _CHARGE_KEYS = ("charge", "positions", "cells")
 
     def _finalize(self, staged: Dict) -> Dict:
         """Device half of collate: ship the staged host tensors to the
@@ -305,7 +328,8 @@ class StreamDataStore:
         batch = {"N": staged["N"], "num_structures": staged["num_structures"],
                  "has_e": staged["has_e"], "has_f": staged["has_f"],
                  "has_v": staged["has_v"]}
-        for key in self._KEYS + (self._SPIN_KEYS if self.has_magmoms else ()):
+        for key in (self._KEYS + (self._SPIN_KEYS if self.has_magmoms else ())
+                    + (self._CHARGE_KEYS if self.has_charge else ())):
             t = staged[key]
             batch[key] = (t.to(dev, non_blocking=True) if self._pin
                           else t.to(dev))
@@ -376,7 +400,7 @@ def iter_collated(data_store, index_lists):
 def _preprocess_one_frame(args):
     """Worker: build the radial and angular neighbor lists (with
     displacement vectors) of a single frame. Picklable for mp.Pool."""
-    frame, rc_rad, rc_ang, max_rc, type_names, dtype = args
+    frame, rc_rad, rc_ang, max_rc, type_names, dtype, charge = args
     # rc_rad / rc_ang: floats, or (T, T) per-element-pair tables
     positions = frame["positions"].astype(dtype)
     cell = frame["cell"].astype(dtype)
@@ -408,6 +432,8 @@ def _preprocess_one_frame(args):
     for key in ("magmoms", "mforces"):
         if key in frame:
             s[key] = frame[key].astype(dtype)
+    if charge is not None:
+        s.update(charge=float(known_charges([frame.get("charge")], charge)[0]), positions=positions, cell=cell)
     return s
 
 
@@ -431,7 +457,8 @@ def preprocess_structures(frames, config, dtype=np.float32, n_workers=None):
 
     ``config`` holds ``cutoff_radial``, ``cutoff_angular``,
     ``cutoff_radial_per_type``, ``cutoff_angular_per_type`` and
-    ``type_names``.
+    ``type_names``; for a model with charge also ``charge``, its
+    ``neutral_default``.
 
     Per-frame work is embarrassingly parallel. Worker behavior:
 
@@ -457,7 +484,7 @@ def preprocess_structures(frames, config, dtype=np.float32, n_workers=None):
         # pair by its own (T, T) table value
         rc_rad = cutoff_pair_table(config["cutoff_radial_per_type"])
         rc_ang = cutoff_pair_table(config["cutoff_angular_per_type"])
-    args = [(f, rc_rad, rc_ang, max_rc, type_names, dtype) for f in frames]
+    args = [(f, rc_rad, rc_ang, max_rc, type_names, dtype, config.get("charge")) for f in frames]
 
     n_workers = _preproc_workers(n_workers)
     if n_workers <= 1 or len(frames) < 64:

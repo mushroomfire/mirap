@@ -48,6 +48,8 @@ LEVELS = ("fit", "last")
 def features(model: MIRAPModel, batch: Dict) -> Tuple[torch.Tensor, torch.Tensor]:
     """(x, h) of a collated batch: the (N, F) input of the fitting net and its
     (N, H) last hidden layer, computed as :meth:`MIRAPModel.forward` does."""
+    if model.charge is not None and model.charge.embeds:
+        raise NotImplementedError("the descriptors of a model with charge, method \"embedding\", are not supported")
     geom = geometry_args(batch)[:6]
     types = batch["atom_types"]
     spins = batch.get("magmoms")

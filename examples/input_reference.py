@@ -18,6 +18,7 @@ import re
 import sys
 import textwrap
 
+from mirap.charge import ChargeConfig
 from mirap.inputs import _line
 from mirap.model import MIRAPConfig
 from mirap.mp import MPConfig
@@ -38,6 +39,7 @@ EXAMPLE = {
               "zbl_pairs": {"Co-Cr": [1.0, 2.3]}, "zbl_takeover": "auto",
               "zbl_takeover_pairs": {"Co-Cr": [1.2, 1.5]}, "zbl_takeover_cap": 0.6,
               "spin": True},
+    "model.charge": {"dielectric": 5.7},
     "model.mp": {"widths": [64, 32, 16, 16], "cutoff": 5.0, "probe_ranks": [8, 4, 2],
                  "gram_degrees": [1, 2], "diag_degrees": [3], "triples": [[1, 1, 2]],
                  "couplings": [[2, 1, 1]]},
@@ -70,6 +72,9 @@ GROUPS = {
         (PRESET, ["widths", "hidden", "probe_ranks", "gram_degrees", "diag_degrees", "triples",
                   "couplings", "diag_triples"]),
         (ADVANCED, ["n_basis"])],
+    "model.charge": [
+        (COMMON, ["method", "dielectric", "states", "neutral_default"]),
+        (ADVANCED, ["width", "smearing", "neurons", "gap", "pair_cutoff"])],
     "model.xnet": [
         (COMMON, ["channels", "l_max", "layers", "cutoff"]),
         (PRESET, ["m_max", "n_basis", "radial_hidden", "type_dim", "heads", "ffn_mult",
@@ -77,7 +82,7 @@ GROUPS = {
     "train": [
         (REQUIRED, ["train_xyz", "train_arrays", "valid_xyz", "valid_arrays", "valid_ratio"]),
         (COMMON, ["out_dir", "epochs", "batch_size", "batch_atoms", "lr", "lr_min",
-                  "warmup_epochs", "lambda_e", "lambda_f", "lambda_v", "lambda_m", "energy_loss", "force_loss",
+                  "warmup_epochs", "lambda_e", "lambda_f", "lambda_v", "lambda_m", "lambda_host", "energy_loss", "force_loss",
                   "stage2_start", "stage2_energy_factor", "seed", "test_xyz",
                   "test_arrays", "predict", "valid_max_frames", "train_max_frames", "device", "compile",
                   "log_every", "checkpoint_every", "resume", "max_hours", "init_from", "freeze"]),
@@ -103,10 +108,12 @@ def clean(t):
 
 def docs_rows():
     """{section: {key: description}} of the tables of the input-parameter guide."""
-    sec, out = None, {"model": {}, "model.mp": {}, "model.xnet": {}, "train": {}}
+    sec, out = None, {"model": {}, "model.charge": {}, "model.mp": {}, "model.xnet": {}, "train": {}}
     for line in open(DOCS):
         if line.startswith("## Model settings"):
             sec = "model"
+        elif line.startswith("`[model.charge]`"):
+            sec = "model.charge"
         elif line.startswith("### Message passing"):
             sec = "model.mp"
         elif line.startswith("### MIRAP-X"):
@@ -200,7 +207,10 @@ def main(argv=None):
         "# preset and a validation split; uncomment a key to set it. A run writes",
         "# <out_dir>/input_full.toml, every key at the value it used.",
         "", "[model]"]
-    body += section("model", MIRAPConfig, docs["model"], skip=("mp", "xnet"))
+    body += section("model", MIRAPConfig, docs["model"], skip=("mp", "xnet", "charge"))
+    body += ["", "# ---- the total charge of the cell as an input: uncomment the table. Not together with",
+             "# [model.xnet].", "#", "# [model.charge]"]
+    body += section("model.charge", ChargeConfig, docs["model.charge"], commented_out=True)
     body += ["", "# ---- message layers (the MP tiers): uncomment the table; leave it out for a",
              "# local model. Not together with [model.xnet].", "#", "# [model.mp]"]
     body += section("model.mp", MPConfig, docs["model.mp"], commented_out=True)

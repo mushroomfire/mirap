@@ -159,6 +159,11 @@ def model_lines(model, n_muon: int, n_adam: int, frozen: int) -> list:
         out.append(f"        spin: magnetic moments as an input · channels {list(sc.widths)} (l 0–{model.spin.l_max})"
                    f" · quadrupole {sc.quadrupole}" + (f" · within {sc.cutoff:g} Å" if sc.cutoff else "")
                    + f" · {model.spin.dim()} of the D features")
+    if model.charge is not None:
+        cc = model.charge.cc
+        out.append(f"        charge: the total charge as an input · {cc.method}" + (
+            "" if model.charge.embeds else f" · levels {list(cc.neurons)} · dielectric constant {cc.dielectric:g}")
+            + (f" · kT {cc.smearing:g} eV" if cc.method == "integer" else ""))
     if model.mp is not None:
         layers = model.mp_stack
         out.append(f"        {len(layers)} message layer" + ("s" if len(layers) > 1 else "")

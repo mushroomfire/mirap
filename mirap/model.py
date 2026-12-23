@@ -45,6 +45,7 @@ import torch
 from torch import nn
 
 from . import takeover
+from .charge import ChargeConfig, ChargeInput, ChargeModel
 from .common import ops
 from .common.constants import COVALENT_RADIUS, ELEMENTS, K_C_SP
 from .common.data import cutoff_pair_table
@@ -130,6 +131,10 @@ class MIRAPConfig:
     # ({} or true: its defaults); None = off. Every frame then needs its
     # ``magmoms``. Not combined with xnet
     spin: Optional[Union[Dict, bool]] = None
+    # the total charge of the cell as an input (mirap/charge.py): a dict of
+    # ChargeConfig keys, e.g. {"dielectric": 5.7}; None = off. Not combined
+    # with xnet
+    charge: Optional[Dict] = None
 
     @property
     def num_types(self) -> int:
@@ -194,6 +199,12 @@ class MIRAPConfig:
             SpinConfig.from_dict(self.spin).validate(self.widths)
             if self.xnet is not None:
                 raise ValueError("spin is not combined with xnet")
+        if self.charge is not None:
+            if not isinstance(self.charge, dict):
+                raise ValueError("charge: a table, e.g. {dielectric = 5.7}")
+            ChargeConfig.from_dict(self.charge).validate()
+            if self.xnet is not None:
+                raise ValueError("charge is not combined with xnet")
         if self.mole_experts and self.mole_experts < 2:
             raise ValueError("mole_experts: 0 (off) or at least 2")
 
@@ -234,7 +245,8 @@ def _resolved_config(cfg: "MIRAPConfig", readout: Readout,
         x = dataclasses.asdict(XConfig.from_dict(cfg.xnet))
         x["cutoff"] = xnet.rc
     spin = None if cfg.spin is None else dataclasses.asdict(SpinConfig.from_dict(cfg.spin))
-    return dataclasses.replace(cfg, mp=mp, xnet=x, spin=spin, **_readout_keys(readout))
+    charge = None if cfg.charge is None else dataclasses.asdict(ChargeConfig.from_dict(cfg.charge))
+    return dataclasses.replace(cfg, mp=mp, xnet=x, spin=spin, charge=charge, **_readout_keys(readout))
 
 
 def resolve_config(cfg: "MIRAPConfig") -> "MIRAPConfig":
@@ -404,6 +416,10 @@ class MIRAPModel(nn.Module):
             radial_parameters("spr", self.spin.radial_channels)
             if self.spin.l_max:
                 radial_parameters("spa", self.spin.angular_channels)
+        # the charge part, after every other draw
+        self.charge = None
+        if cfg.charge is not None:
+            self.charge = ChargeModel(ChargeConfig.from_dict(cfg.charge), T, self.dim, d_fit, dtype)
 
     # ------------------------------------------------------------------
     @property
@@ -659,7 +675,7 @@ class MIRAPModel(nn.Module):
         return e + oh @ self.e_ref
 
     def forward(self, rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types,
-                comp=None, x_pairs=None, exchange=None, spins=None):
+                comp=None, x_pairs=None, exchange=None, spins=None, charge: Optional[ChargeInput] = None):
         """Per-atom energies without the additive ZBL (pure; traceable).
         ``comp``: the (N, T) composition of every atom's frame, read by MoLE
         models only (:func:`frame_composition`; None = the atoms form one
@@ -673,8 +689,11 @@ class MIRAPModel(nn.Module):
         message layers read the ghosts' features through it; the energies of
         the owned atoms are exact, those of the ghost rows are not used.
         ``spins``: the (N, 3) magnetic moments (Bohr magneton) of a model with
-        ``spin``."""
+        ``spin``. ``charge``: the total charges, positions and cells of a model
+        with ``charge`` (their energy is part of the per-atom energies)."""
         geom = (rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang)
+        if self.charge is not None:
+            return self._charged(geom, types, comp, exchange, spins, charge)
         if self.mp is None and self.xnet is None:
             q = self.descriptor(*geom, types, spins)
             return self.fitting((q - self.q_mean) * self.q_inv_std, types, comp)
@@ -690,6 +709,18 @@ class MIRAPModel(nn.Module):
             return self.fitting(x, types, comp)
         feats = self.message_features(q, types, geom, exchange=exchange)
         return self.fitting(torch.cat(feats, dim=-1), types, comp)
+
+    def _charged(self, geom, types, comp, exchange, spins, charge: Optional[ChargeInput]):
+        """The per-atom energies of a model with ``charge``."""
+        if charge is None:
+            raise ValueError("a model with charge needs the total charge, the positions and the cell of every frame")
+        if exchange is not None:
+            raise NotImplementedError("a model with charge has no domain decomposition")
+        q = (self.descriptor(*geom, types, spins) - self.q_mean) * self.q_inv_std
+        if self.charge.embeds:
+            q = self.charge.embed(q, charge)
+        x = torch.cat(self.message_features(q, types, geom), dim=-1)
+        return self.charge(self.fitting(x, types, comp), x, types, charge)
 
     @property
     def x_subset(self) -> bool:
@@ -798,6 +829,36 @@ def energy_forces_virial(model: MIRAPModel, energy_fn, rij_rad, rij_ang,
     out = _with_zbl(model, ei, rr, grads[0], ra, grads[1], rij_ang, pi_rad, pj_rad, pi_ang, pj_ang,
                     types)
     return out if spins is None else out + (-grads[2],)
+
+
+def charged_energy_forces_virial(model: MIRAPModel, geom, charge: ChargeInput, create_graph: bool, comp=None,
+                                 spins=None):
+    """As :func:`energy_forces_virial` for a model with ``charge``, whose
+    energy depends on the positions and cells beside the pair vectors.
+    ``geom``: the arguments of :func:`geometry_args`. The virial of the
+    Coulomb energy is spread evenly over the atoms of its frame."""
+    rij_rad, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types = geom
+    rr = rij_rad.detach().requires_grad_(True)
+    ra = rij_ang.detach().requires_grad_(True)
+    x = charge.positions.detach().requires_grad_(True)
+    cells = charge.cells.detach()
+    strain = torch.zeros_like(cells).requires_grad_(True)
+    counts = torch.tensor(charge.counts, device=x.device)
+    frame = torch.repeat_interleave(torch.arange(len(charge.counts), device=x.device), counts)
+    strained = charge._replace(positions=x + torch.einsum("na,nab->nb", x, strain[frame]),
+                               cells=cells + cells @ strain)
+    wrt = [rr, ra, x, strain]
+    if spins is not None:
+        spins = spins.detach().requires_grad_(True)
+        wrt.append(spins)
+    ei = model(rr, ra, pi_rad, pj_rad, pi_ang, pj_ang, types, comp=comp, spins=spins, charge=strained)
+    grads = torch.autograd.grad(ei.sum(), wrt, create_graph=create_graph, allow_unused=True)
+    ei, forces, virial = _with_zbl(model, ei, rr, grads[0], ra, grads[1], rij_ang, pi_rad, pj_rad, pi_ang,
+                                   pj_ang, types)
+    if grads[2] is not None:
+        forces = forces - grads[2]
+        virial = virial - (grads[3].flatten(1) / counts.unsqueeze(1))[frame]
+    return (ei, forces, virial) + (() if spins is None else (-grads[4],))
 
 
 def _with_zbl(model, ei, rr, gr, ra, ga, rij_ang, pi_rad, pj_rad, pi_ang, pj_ang, types):
