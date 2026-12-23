@@ -332,6 +332,8 @@ def export(model: MIRAPModel, path: str, composition=None, device="cuda", dtype=
     ``Torch`` calculator."""
     if model.spin is not None and not mdapy:
         raise NotImplementedError("mirap export_pt2: a model with spin goes to MDAPY only (--mdapy)")
+    if model.charge is not None:
+        raise NotImplementedError("mirap export_pt2: no charge states (a model with charge)")
     m = prepare(model, composition, dtype, "cpu", fused and str(device) != "cpu", recompute)
     gm, args = trace(m, dtype, dense=str(device) == "cpu", mdapy=mdapy)
     ep = program(m, gm, args, mdapy)

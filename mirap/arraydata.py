@@ -32,6 +32,13 @@ and, for frames with magnetic moments (every frame, or none):
     mforces (A, 3) float32     -dE/dm, eV per Bohr magneton (if some frame
                                has them)
 
+and, only when some frame gives it:
+
+    charge  (F,)   float32     total charge of the cell in e, positive with
+                               electrons removed (NaN: not given)
+    host    (F, 2) float32     band gap and valence band maximum (eV) of a
+                               frame without defects (NaN: not given)
+
 No neighbour lists are stored: :class:`ArrayStore` searches neighbours on
 the device per batch (:func:`search_neighbors_flat`, or the Triton kernel of mirap/nbr_kernel.py on CUDA), so host memory
 is ~25 B per atom. Batches are built to an atom budget, producing the same batch dictionary as ``StreamDataStore``.
@@ -47,12 +54,12 @@ import numpy as np
 import torch
 
 from .common import ops
-from .common.data import cutoff_pair_table, wrap_positions
+from .common.data import cutoff_pair_table, known_charges, wrap_positions
 from .common.runtime import ensure_triton_runtime
 from .nbr_kernel import HAVE_TRITON, search_neighbors_triton
 
 FIELDS = ("natoms", "offset", "pos", "types", "forces", "cell", "energy", "virial")
-OPTIONAL_FIELDS = ("weight", "labels")
+OPTIONAL_FIELDS = ("weight", "labels", "charge", "host")
 SPIN_FIELDS = ("magmoms", "mforces")
 LABEL_ENERGY, LABEL_FORCES, LABEL_VIRIAL, LABEL_MFORCES = 1, 2, 4, 8
 ALL_LABELS = LABEL_ENERGY | LABEL_FORCES | LABEL_VIRIAL
@@ -74,7 +81,10 @@ class ArrayWriter:
     either ``virial`` (9, positive under compression) or ``stress`` (ASE, eV/Å³). A label
     given as None is absent from that frame (masked out of the loss and the
     metrics); ``weight`` is the frame's weight in the loss; ``magmoms`` the
-    magnetic moments (all frames or none) and ``mforces`` their label."""
+    magnetic moments (all frames or none) and ``mforces`` their label;
+    ``charge`` the total charge of the cell (e; None: not given); ``host``
+    the band gap of a frame without defects and its valence band maximum
+    (eV; None: not given)."""
 
     def __init__(self, out_dir: str, type_names: Sequence[str]):
         self.out_dir = out_dir
@@ -83,10 +93,11 @@ class ArrayWriter:
         self.parts: Dict[str, list] = {k: [] for k in
                                        ("natoms", "pos", "types", "forces",
                                         "cell", "energy", "virial", "weight", "labels",
-                                        "magmoms", "mforces")}
+                                        "magmoms", "mforces", "charge", "host")}
 
     def add(self, positions, symbols, cell, energy, forces, virial=None,
-            stress=None, weight: float = 1.0, magmoms=None, mforces=None):
+            stress=None, weight: float = 1.0, magmoms=None, mforces=None, charge: Optional[float] = None,
+            host: Sequence = (None, None)):
         if mforces is not None and magmoms is None:
             raise ValueError("a frame with magnetic forces (mforces) but no magnetic moments (magmoms)")
         if (magmoms is None) != (not self.parts["magmoms"]) and self.parts["natoms"]:
@@ -113,6 +124,8 @@ class ArrayWriter:
                                     else np.asarray(virial, dtype=np.float32).reshape(9))
         self.parts["weight"].append(float(weight))
         self.parts["labels"].append(labels)
+        self.parts["charge"].append(np.nan if charge is None else float(charge))
+        self.parts["host"].append([np.nan if v is None else float(v) for v in host])
         if magmoms is not None:
             self.parts["magmoms"].append(np.asarray(magmoms, dtype=np.float32).reshape(len(pos), 3))
             self.parts["mforces"].append(np.zeros((len(pos), 3), np.float32) if mforces is None
@@ -135,6 +148,12 @@ class ArrayWriter:
         labels = np.asarray(self.parts["labels"], dtype=np.uint8)
         if (weight != 1).any() or (labels != ALL_LABELS).any():
             arrays.update(weight=weight, labels=labels)
+        charge = np.asarray(self.parts["charge"], dtype=np.float32)
+        if not np.isnan(charge).all():
+            arrays["charge"] = charge
+        host = np.asarray(self.parts["host"], dtype=np.float32).reshape(-1, 2)
+        if not np.isnan(host[:, 0]).all():
+            arrays["host"] = host
         if self.parts["magmoms"]:
             arrays["magmoms"] = np.concatenate(self.parts["magmoms"])
             if (labels & LABEL_MFORCES).any():
@@ -158,7 +177,8 @@ def write_xyz_frames(frames: Sequence[Dict], out_dir: str, type_names: Sequence[
     for f in frames:
         w.add(f["positions"], f["species"], f["cell"], f.get("energy"), f.get("forces"),
               virial=f.get("virial"), weight=f.get("weight", 1.0), magmoms=f["magmoms"] if spin else None,
-              mforces=f.get("mforces") if spin else None)
+              mforces=f.get("mforces") if spin else None, charge=f.get("charge"),
+              host=(f.get("host_gap"), f.get("vbm")))
     w.close(extra_meta)
 
 
@@ -205,11 +225,12 @@ def merge_array_dirs(parts: Sequence[str], out_dir: str, extra_meta=None):
     for v in out.values():
         v.flush()
     # the optional per-frame fields, when any part has them
-    for k, default, dt in (("weight", 1.0, np.float32), ("labels", ALL_LABELS, np.uint8)):
+    for k, default, dt in (("weight", 1.0, np.float32), ("labels", ALL_LABELS, np.uint8),
+                           ("charge", np.nan, np.float32), ("host", (np.nan, np.nan), np.float32)):
         if any(os.path.exists(os.path.join(p, f"{k}.npy")) for p in parts):
             np.save(os.path.join(out_dir, f"{k}.npy"), np.concatenate([
                 np.load(os.path.join(p, f"{k}.npy")) if os.path.exists(os.path.join(p, f"{k}.npy"))
-                else np.full(m["n_frames"], default, dt) for p, m in zip(parts, metas)]).astype(dt))
+                else np.full((m["n_frames"], *np.shape(default)), default, dt) for p, m in zip(parts, metas)]).astype(dt))
     meta = {"type_names": names, "n_frames": F, "n_atoms": A,
             "parts": [os.path.abspath(p) for p in parts]}
     meta.update(extra_meta or {})
@@ -310,6 +331,7 @@ class ArrayStore:
             f = os.path.join(path, f"{k}.npy")
             if os.path.exists(f):
                 a[k] = np.load(f)
+        self.charge = getattr(cfg, "charge", None) is not None
         self.spin = getattr(cfg, "spin", None) is not None
         if self.spin:
             for k in SPIN_FIELDS:
@@ -333,6 +355,9 @@ class ArrayStore:
             self.frames = np.sort(rng.choice(self.frames, max_frames, replace=False))
         self.n = len(self.frames)
         self.natoms_all = np.asarray(a["natoms"])
+        if self.charge:
+            self.charges = known_charges(a["charge"] if "charge" in a else np.full(meta["n_frames"], np.nan),
+                                         cfg.charge.get("neutral_default", False), path)
         self.rc_r = (max(cfg.cutoff_radial_per_type) if cfg.cutoff_radial_per_type
                      else cfg.cutoff_radial)
         self.rc_a = (max(cfg.cutoff_angular_per_type) if cfg.cutoff_angular_per_type
@@ -388,6 +413,9 @@ class ArrayStore:
             g["energy_mask"] = (lab & LABEL_ENERGY) > 0
             g["virial_mask"] = (lab & LABEL_VIRIAL) > 0
             g["force_mask"] = np.repeat((lab & LABEL_FORCES) > 0, nat)
+        if self.charge:
+            g["charge"] = self.charges[idx]
+            g["host"] = a["host"][idx] if "host" in a else np.full((len(idx), 2), np.nan, dtype=np.float32)
         if self.spin:
             g["magmoms"] = a["magmoms"][atom_idx]
             has = "mforces" in a                      # (then the labels are there too)
@@ -426,6 +454,9 @@ class ArrayStore:
         }
         if "weight" in g:
             out["weight"] = t(np.asarray(g["weight"], dtype=np_dt))
+        if "charge" in g:
+            out["charge"] = t(np.asarray(g["charge"], dtype=np_dt))
+            out["host"] = t(np.asarray(g["host"], dtype=np_dt))
         if "magmoms" in g:
             out.update(magmoms=t(np.asarray(g["magmoms"], dtype=np_dt)),
                        mforces=t(np.asarray(g["mforces"], dtype=np_dt)), mforce_mask=t(g["mforce_mask"]))
@@ -535,9 +566,16 @@ class ArrayStore:
             np.maximum.at(top, g["types"], np.linalg.norm(np.asarray(g["magmoms"], dtype=np.float64), axis=1))
         return [float(x) for x in top]
 
-    def composition_energy(self, max_frames: int = 1_000_000, seed: int = 0):
+    def host_gap(self) -> float:
+        """The largest band gap of the frames without defects (eV; 0: none given)."""
+        gap = np.asarray(self.a["host"][self.frames, 0]) if "host" in self.a else np.zeros(0)
+        gap = gap[~np.isnan(gap)]
+        return float(gap.max()) if len(gap) else 0.0
+
+    def composition_energy(self, max_frames: int = 1_000_000, seed: int = 0, charge: bool = False):
         """(counts (M, T), energies (M,)) for the per-element reference-energy
-        least squares, on at most ``max_frames`` frames."""
+        least squares, on at most ``max_frames`` frames. ``charge``: two more
+        columns, the positive and the negative charge of the frame."""
         rng = np.random.default_rng(seed)
         fr = self.frames if self.n <= max_frames else np.sort(rng.choice(self.frames, max_frames, replace=False))
         if "labels" in self.a:                    # frames with an energy only
@@ -549,8 +587,11 @@ class ArrayStore:
         types = self.remap[np.asarray(self.a["types"][atom_idx])].astype(np.int64)
         fid = np.repeat(np.arange(len(fr)), nat)
         counts = np.bincount(fid * self.T + types, minlength=len(fr) * self.T)
-        return (counts.reshape(len(fr), self.T).astype(np.float64),
-                np.asarray(self.a["energy"][fr], dtype=np.float64))
+        counts = counts.reshape(len(fr), self.T).astype(np.float64)
+        if charge:
+            q = self.charges[fr]
+            counts = np.column_stack([counts, np.maximum(q, 0.0), np.maximum(-q, 0.0)])
+        return counts, np.asarray(self.a["energy"][fr], dtype=np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -598,6 +639,7 @@ class ArrayMix(ArrayStore):
     def __init__(self, sets: Sequence, device, dtype, cfg, max_frames: int = 0,
                  seed: int = 0, in_memory=False):
         self.sets = [normalize_set(s) for s in sets]
+        self.charge = getattr(cfg, "charge", None) is not None
         if not self.sets:
             raise ValueError("no training sets")
         n_full = [json.load(open(os.path.join(s["path"], "meta.json")))["n_frames"]
@@ -665,14 +707,17 @@ class ArrayMix(ArrayStore):
             return gs[0]
         return {key: np.concatenate([g[key] for g in gs]) for key in gs[0]}
 
-    def composition_energy(self, max_frames: int = 1_000_000, seed: int = 0):
+    def host_gap(self) -> float:
+        return max(p.host_gap() for p in self.parts)
+
+    def composition_energy(self, max_frames: int = 1_000_000, seed: int = 0, charge: bool = False):
         """As :meth:`ArrayStore.composition_energy`, over the sets with
         energies, sampled in proportion to their share of an epoch."""
         use = [k for k, s in enumerate(self.sets) if s["energy"]]
         if not use:
-            return np.zeros((0, self.T)), np.zeros(0)
+            return np.zeros((0, self.T + 2 * charge)), np.zeros(0)
         share = np.array([self.weights[k] * self.parts[k].n for k in use], dtype=np.float64)
         share /= share.sum()
-        out = [self.parts[k].composition_energy(max(1, int(round(max_frames * f))), seed)
+        out = [self.parts[k].composition_energy(max(1, int(round(max_frames * f))), seed, charge)
                for k, f in zip(use, share)]
         return np.concatenate([o[0] for o in out]), np.concatenate([o[1] for o in out])

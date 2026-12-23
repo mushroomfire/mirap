@@ -51,6 +51,20 @@ self-consistent calculation without constraints is at a minimum of the energy wi
 respect to the moments, so it gives no `mforces`; its frames train the energy, the forces and the virial at
 their moments. Models without `spin` ignore both columns.
 
+### Total charge
+
+A model with [`charge`](input-parameters.md#total-charge-charge) reads the key `charge=` of the frame: the
+total charge of the cell in e (+1: one electron removed), 0 for a neutral cell. A frame without it is an error
+unless the model section says `neutral_default = true`. The energies are the raw ones of the periodic cell with a
+uniform compensating background: the Coulomb energy of the model holds the finite-size term, so an energy with a
+finite-size correction would count it twice. Models without `charge` ignore the key.
+
+A charge can move to any atom whose level is low enough, and frames with defects alone do not tell the model how
+far the levels of ordinary atoms are from those of the defects. Add frames of the crystal without defects, at the
+temperatures and strains of the simulation, with the key `host_gap=`, the band gap of the frame (eV), and if known
+`vbm=`, its valence band maximum (eV, the eigenvalue as the code prints it): the training then keeps the levels of all
+their atoms outside the gap (`lambda_host`). Give `host_gap` only to frames without defects.
+
 ## Array datasets
 
 For very large datasets the frames are stored as flat arrays in one
@@ -72,6 +86,8 @@ subset.npy  (F,)      int16    optional, not read in training: subset index, nam
 weight.npy  (F,)      float32  optional: the frame's weight in the loss (default 1)
 magmoms.npy (A, 3)    float32  optional: magnetic moments (μB)
 mforces.npy (A, 3)    float32  optional: magnetic forces (eV/μB)
+charge.npy  (F,)      float32  optional: total charge of the cell (e; NaN: not given)
+host.npy    (F, 2)    float32  optional: host_gap and vbm (eV; NaN: not given)
 labels.npy  (F,)      uint8    optional: bit mask of the labels present (1 energy, 2 forces, 4 virial, 8 magnetic forces; default all)
 meta.json             type_names, n_frames, n_atoms, …
 ```

@@ -3,6 +3,18 @@
 `pip install --upgrade pymirap` installs the newest version. Models and inputs of an
 earlier 1.x version work in the later ones.
 
+## Next version
+
+In development, not on PyPI yet.
+
+**New**
+
+- **Total charge of the cell, a first version.** A model can take the total charge as an
+  input ([`charge`](guide/input-parameters.md#total-charge-charge)), for insulators and
+  semiconductors with charged defects, and gives atomic charges. It runs through the ASE
+  calculator. The interface may still change, and there are no pretrained models with
+  charge yet.
+
 ## 1.1.0
 
 23 December 2026.

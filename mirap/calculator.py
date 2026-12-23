@@ -128,16 +128,30 @@ class MIRAPCalculator(Calculator):
     ``atoms.set_initial_magnetic_moments`` ((N, 3), or (N,) along z; zero if
     not set) as given, without relaxing them; ``results["mforces"]`` are the
     magnetic forces -dE/dm (N, 3) in eV per Bohr magneton.
-    """
-    implemented_properties = ["energy", "free_energy", "energies", "forces", "stress", "stresses"]
 
-    def __init__(self, checkpoint: str, device: str = "cpu", dtype=torch.float64, **kwargs):
+    A model with charge takes the total charge of the cell (e) from
+    ``charge``, or if that is None from ``atoms.info["charge"]`` (neither:
+    an error, unless the model has ``neutral_default``; a change of
+    ``atoms.info`` alone needs ``calc.reset()``);
+    ``results["charges"]`` are the atomic charges (N,), and
+    ``results["charge_states_cut"]`` tells whether a limit on the number of
+    charge states left some out that may count (then the energy may be too
+    high and jump; the first such call of a calculator warns). It has no per-atom
+    stresses, and the energy of the charges is assigned to the atoms by
+    convention.
+    """
+    implemented_properties = ["energy", "free_energy", "energies", "forces", "stress", "stresses", "charges"]
+
+    def __init__(self, checkpoint: str, device: str = "cpu", dtype=torch.float64,
+                 charge: Optional[float] = None, **kwargs):
         super().__init__(**kwargs)
+        self.charge = charge
         self.device = torch.device(device)
         self.dtype = dtype
         self.model = load_model(checkpoint, self.device, dtype)
         self.efv = EFV(self.model)
         self.virials = None
+        self._warned = False
 
     @full_fp32()
     def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
@@ -152,9 +166,13 @@ class MIRAPCalculator(Calculator):
                  "positions": np.asarray(a.get_positions(), dtype=np.float64), "cell": cell}
         if self.model.spin is not None:
             frame["magmoms"] = magnetic_moments(a)
+        charged = self.model.charge is not None
+        if charged:
+            frame["charge"] = a.info.get("charge") if self.charge is None else self.charge
+            self.model.charge.cuts = []
         store = build_store([frame], self.model.cfg, self.device, self.dtype)
         mp = bool(self.model.mp_stack)
-        local = not mp and self.model.xnet is None
+        local = not mp and self.model.xnet is None and not charged
         centroid = local or "stresses" in properties
         with torch.enable_grad():
             batch = store.collate([0])
@@ -172,6 +190,14 @@ class MIRAPCalculator(Calculator):
             "forces": f.detach().double().cpu().numpy(),
             "stress": np.array([s[0, 0], s[1, 1], s[2, 2], s[1, 2], s[0, 2], s[0, 1]]),
         }
+        if charged and self.model.charge.charges is not None:
+            self.results["charges"] = self.model.charge.charges.double().cpu().numpy()
+            cuts = self.model.charge.cuts
+            self.results["charge_states_cut"] = bool(cuts)
+            if cuts and not self._warned:
+                self._warned = True
+                # (a registry of its own: shown once by every calculator, not once per process)
+                warnings.warn_explicit(cuts[0], UserWarning, __file__, 0, registry={})
         if mf:
             self.results["mforces"] = mf[0].detach().double().cpu().numpy()
         if centroid:
@@ -180,6 +206,8 @@ class MIRAPCalculator(Calculator):
                 [si[:, 0, 0], si[:, 1, 1], si[:, 2, 2], si[:, 1, 2], si[:, 0, 2], si[:, 0, 1]], axis=1)
 
     def _check_virials(self):
+        if self.model.charge is not None:
+            raise NotImplementedError("MIRAPCalculator: the per-atom virial of a model with charge is not supported")
         if self.model.xnet is not None or len(self.model.mp_stack) > 1:
             raise NotImplementedError("MIRAPCalculator: the per-atom virial of MIRAP-X and of models "
                                       "with more than one message layer is not supported")
@@ -280,6 +308,9 @@ class MIRAPMDCalculator(Calculator):
             base = load_model(checkpoint, self.device, torch.float64)
         if base.spin is not None:
             raise NotImplementedError("MIRAPMDCalculator has no magnetic moments yet (a model with spin): "
+                                      "use MIRAPCalculator")
+        if base.charge is not None:
+            raise NotImplementedError("MIRAPMDCalculator has no charge states (a model with charge): "
                                       "use MIRAPCalculator")
         self.base = base.eval()
         cfg = base.cfg

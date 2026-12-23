@@ -99,6 +99,14 @@ def test_gradient_is_that_of_the_global_batch(tmp_path, mode):
 
 
 @needs_ddp
+def test_a_neutral_first_batch_leaves_no_parameter_of_the_charges_unreduced(tmp_path):
+    """The reducer fixes its parameters at the first step: the frames of the
+    first batch are neutral, those of the later ones charged."""
+    _run(2, os.path.abspath(__file__), "charge", str(tmp_path / "ok"), cwd=ROOT)
+    assert (tmp_path / "ok").read_text() == "ok"
+
+
+@needs_ddp
 def test_training_matches_single_process(tmp_path):
     """xyz data, per-epoch energy shift, test set: 2 ranks follow the
     1-process run."""
@@ -432,6 +440,8 @@ def test_distributed_training_refuses_other_devices(monkeypatch):
 # worker: one step's summed gradient against the global batch in one process
 
 def _worker(mode, done_path):
+    """``mode``: ddp_batch, or "charge": global batches of a model with
+    charge, the first of them neutral."""
     from mirap.common.data import read_xyz
     from mirap.distributed import GradReducer, init_distributed, rank_steps
     from mirap.model import MIRAPConfig, MIRAPModel
@@ -442,7 +452,14 @@ def _worker(mode, done_path):
     comm = init_distributed("cpu")
     cfg = MIRAPConfig(**dict(type_names=TYPES, cutoff_radial=5.0, cutoff_angular=4.0,
                                   widths=[8, 4, 3], n_basis=6, neurons=[16]))
-    store = build_store(read_xyz(DATA), cfg, torch.device("cpu"), f64)
+    frames = read_xyz(DATA)
+    rng = np.random.default_rng(1)
+    if mode == "charge":
+        mode, cfg.charge = "global", dict(dielectric=5.0, neurons=[8])
+        first = np.random.default_rng(1).permutation(len(frames))[:7]
+        for k, f in enumerate(frames):
+            f["charge"] = 0.0 if k in first else 1.0 + k % 2
+    store = build_store(frames, cfg, torch.device("cpu"), f64)
     torch.manual_seed(0)
     model = MIRAPModel(cfg, dtype=f64)
     with torch.no_grad():
@@ -452,7 +469,9 @@ def _worker(mode, done_path):
     efv = EFV(model)
     # 4 batches of 7 frames: the last is short, and in "global" mode with 3
     # ranks a rank gets 1 frame of it
-    lists = batch_lists(store, 7, np.random.default_rng(1))
+    lists = batch_lists(store, 7, rng)
+    if cfg.charge is not None:
+        assert all(frames[k]["charge"] == 0 for k in lists[0]) and any(frames[k]["charge"] for k in lists[1])
     local, _ = rank_steps(lists, store_natoms(store), comm, mode)
     reduce_grads = GradReducer(model.parameters(), comm)
 
@@ -466,7 +485,7 @@ def _worker(mode, done_path):
     for s, batch in enumerate(iterate_steps(store, local)):
         model.zero_grad(set_to_none=True)
         counts = (label_counts(batch, f64) if batch is not None
-                  else torch.zeros(4, dtype=f64))
+                  else torch.zeros(5, dtype=f64))
         comm.sum_(counts)
         lval = torch.zeros((), dtype=f64)
         if batch is not None:

@@ -356,6 +356,9 @@ def export_mirap(model: MIRAPModel, path: str, elements: Optional[Sequence[str]]
         raise NotImplementedError(
             "mirap.export: MIRAP-X (xnet) has no LAMMPS file format; run it through the "
             "ASE calculators")
+    if model.charge is not None:
+        raise NotImplementedError("mirap.export: pair_style mirap/kk has no charge states (a model with "
+                                  "charge); run it through MIRAPCalculator")
     from .envelope import limits
     why = limits(model)
     if why:
