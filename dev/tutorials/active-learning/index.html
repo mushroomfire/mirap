@@ -1566,8 +1566,17 @@ taken.</p>
 <td>none</td>
 <td>Save the active set extended by the chosen frames.</td>
 </tr>
+<tr>
+<td><code>output_grades</code></td>
+<td>none</td>
+<td>Save <code>index</code>, <code>grade_at_choice</code> and <code>grade</code> here (<code>.npz</code>).</td>
+</tr>
 </tbody>
 </table>
+<p><code>build_active_set(..., output_report="active_set.json")</code> writes how the active set came
+out: <code>converged</code> (every training atom has a grade of at most <code>tol</code>), <code>train_gamma_max</code>
+(their largest grade), <code>n_frames</code>, <code>tol</code>, <code>features</code> (K below), and in <code>elements</code> for
+each element <code>atoms</code>, <code>rank</code> and <code>train_gamma_max</code>.</p>
 <p>The frames with the largest grades lie farthest from the training set and can be
 unphysical, e.g. after the simulation went wrong. Look at them before sending them
 to DFT, and exclude them with <code>grade_max</code>.</p>
@@ -1578,9 +1587,11 @@ to DFT, and exclude them with <code>grade_max</code>.</p>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nb">print</span><span class="p">((</span><span class="n">g</span><span class="p">[</span><span class="s2">"grade"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>        <span class="c1"># fraction of extrapolating frames</span>
 </code></pre></div>
 <p>or <code>mirap extrapolation grade mirap_final.pt active_set.pt md.xyz --out grades.npz [--per-atom]</code>.
-The command-line options <code>--rcond</code>, <code>--tol</code> (of <code>build</code>), <code>--grade-min</code>, <code>--grade-max</code>,
-<code>--out-active-set</code> (of <code>select</code>), <code>--dtype</code>, <code>--batch-atoms</code>, <code>--device</code> and <code>--energy-key</code>
-correspond to the Python arguments of the same names.</p>
+The command-line options <code>--rcond</code>, <code>--tol</code> (of <code>build</code>), <code>--grade-min</code>, <code>--grade-max</code>
+(of <code>select</code>), <code>--dtype</code>, <code>--batch-atoms</code>, <code>--device</code> and <code>--energy-key</code> correspond to
+the Python arguments of the same names, and <code>--out-active-set</code>, <code>--out-grades</code> (of
+<code>select</code>) and <code>--out-report</code> (of <code>build</code>) to <code>output_active_set</code>, <code>output_grades</code> and
+<code>output_report</code>.</p>
 <table>
 <thead>
 <tr>
