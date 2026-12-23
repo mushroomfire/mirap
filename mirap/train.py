@@ -1733,6 +1733,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             log(f"lammps  {md}: pair_style {style}" + (
                 f" (generic readout kernels: {'; '.join(why)})" if why else ""))
         except NotImplementedError as e:
+            md_error = str(e)
             log(f"lammps  no LAMMPS file: {e}")
         except Exception as e:      # noqa: BLE001 (reported, the training result stands)
             md_error = f"{type(e).__name__}: {e}"
@@ -1749,7 +1750,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             "files": files, "lammps_error": md_error,
             "frames": {k: int(st.n) for k, st in sets.items()},
             "atoms": {k: int(store_atom_count(st)) for k, st in sets.items()},
-            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa"},
+            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa",
+                                     **({"M": "meV/μB"} if any("M_mae" in e for e in res.values()) else {})},
             "energy_references": dict(zip(model.cfg.type_names, model.e_ref.detach().double().cpu().tolist())),
             "seed": tc.seed, **report.run_meta()})
     comm.close()

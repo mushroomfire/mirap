@@ -5,6 +5,8 @@
 """Models with magnetic moments as an input (mirap/spin.py): symmetries,
 magnetic forces, the data columns, training and fine-tuning."""
 
+import json
+
 import numpy as np
 import pytest
 import torch
@@ -214,6 +216,10 @@ def test_training_learns_the_magnetic_energy(tmp_path):
                                   "valid_F", "valid_S", "valid_M", "time_s"]
     first, last = (float(r.split()[10]) for r in (row[2], row[-1]))
     assert last < 0.5 * first                                    # the magnetic forces
+    plain, spin = (json.loads((tmp_path / n / "result.json").read_text(encoding="utf-8")) for n in ("plain", "spin"))
+    assert "M" not in plain["units"] and spin["units"]["M"] == "meV/μB" and spin["errors"]["valid"]["M_mae"] > 0
+    assert (plain["lammps_error"] is None) == ("mirap.txt" in plain["files"])
+    assert (spin["lammps_error"] is None) == ("mirap.txt" in spin["files"])
     start = next(s for s in logs["tuned"] if s.startswith("start"))
     assert f"E {err['plain']['E_mae']:.2f} meV/atom" in start
     assert any("no magnetic moments yet" in s for s in logs["spin"])

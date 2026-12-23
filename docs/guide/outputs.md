@@ -86,8 +86,8 @@ result["finished"], result["errors"]["valid"]["F_rmse"]   # meV/Å
 | `files` | the files written, relative to `out_dir` |
 | `lammps_error` | null, or why `mirap.txt` (MIRAP-X: `mirap_mliap.pt`) was not written |
 | `frames`, `atoms` | their numbers in the `train`, `valid` and `test` sets that exist |
-| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model; `train` on the training sample; null where no frame has the label |
-| `units` | those of `E`, `F` and `S` |
+| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model, with magnetic moments also `M_mae`, `M_rmse`; `train` on the training sample; null where no frame has the label |
+| `units` | those of `E`, `F`, `S` and `M` |
 | `energy_references` | per element (eV) |
 | `seed`, `mirap`, `commit`, `torch`, `date` | the seed and the provenance |
 
