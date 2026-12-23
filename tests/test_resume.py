@@ -92,6 +92,8 @@ def test_continued_run_is_the_uninterrupted_run(tmp_path, variant):
         logs.append(out)
         epoch = torch.load(cut / CHECKPOINT_FILE, weights_only=False)["epoch"]
         assert epoch == k and len(_rows(cut)) == k
+        meta = torch.load(cut / "mirap_final.pt", weights_only=False)["meta"]
+        assert (meta["epoch"], meta["epochs"]) == (k, 4)     # equal: the run is finished
         if k < 4:
             assert any(f"time limit of {tc.max_hours:g} h reached after epoch {k}" in m for m in out)
     assert not any(m.startswith("resume ") for m in logs[0])
@@ -125,7 +127,10 @@ def test_a_finished_run_is_kept(tmp_path):
     before = torch.load(tmp_path / "mirap_final.pt", weights_only=False)["state_dict"]
     rows, report = _rows(tmp_path), _report(tmp_path)
     train(cfg, tc, log=_quiet)
-    after = torch.load(tmp_path / "mirap_final.pt", weights_only=False)["state_dict"]
+    final = torch.load(tmp_path / "mirap_final.pt", weights_only=False)
+    after = final["state_dict"]
+    assert (final["meta"]["epoch"], final["meta"]["epochs"]) == (2, 2)
+    assert not list(tmp_path.glob("*.tmp"))
     for k in before:
         assert torch.equal(before[k], after[k]), k
     assert _rows(tmp_path) == rows and _report(tmp_path) == report
