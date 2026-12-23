@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/guide/outputs/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/guide/outputs/">
       
       
         <link rel="prev" href="../training/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -884,6 +903,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#resultjson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        result.json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#lossout" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1093,6 +1123,34 @@
     
   
     LAMMPS with mirap/kk
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
   
 
     
@@ -1455,6 +1513,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1503,6 +1588,17 @@
   
     <nav class="md-nav" aria-label="Files in out_dir">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resultjson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        result.json
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#lossout" class="md-nav__link">
@@ -1702,7 +1798,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.</p>
 <tr>
 <td><code>mirap_final.pt</code></td>
 <td>at the end</td>
-<td>the trained model, with the refit energy references: its configuration, its weights and the provenance (mirap version and commit, PyTorch version, date) in <code>meta</code>; no errors (they depend on the data and the evaluation: <code>train.log</code>, <code>loss.out</code>, <code>predict/</code>)</td>
+<td>the trained model, with the refit energy references: its configuration, its weights and, in <code>meta</code>, the provenance (mirap version and commit, PyTorch version, date) and the epochs done; no errors (they depend on the data and the evaluation: <code>train.log</code>, <code>loss.out</code>, <code>predict/</code>)</td>
 </tr>
 <tr>
 <td><code>train.log</code></td>
@@ -1712,7 +1808,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.</p>
 <tr>
 <td><code>mirap.txt</code></td>
 <td>at the end</td>
-<td>the trained model for LAMMPS <code>pair_style mirap/kk</code>: every element, the composition experts kept (<code>mirap export</code> writes the same file)</td>
+<td>the trained model for LAMMPS <code>pair_style mirap/kk</code>: every element, the composition experts kept (<code>mirap export</code> writes the same file). A model with magnetic moments: for <a href="../../md/mdapy/#models-with-magnetic-moments">MDAPY</a> only</td>
 </tr>
 <tr>
 <td><code>mirap_mliap.pt</code></td>
@@ -1723,6 +1819,11 @@ was not evaluated. There is no RMSE column and no best-epoch mark.</p>
 <td><code>loss.out</code></td>
 <td>every evaluated epoch</td>
 <td>text table of the MAE</td>
+</tr>
+<tr>
+<td><code>result.json</code></td>
+<td>last</td>
+<td>how the run ended, for scripts (<a href="#resultjson">below</a>)</td>
 </tr>
 <tr>
 <td><code>mirap_checkpoint.pt</code></td>
@@ -1741,13 +1842,72 @@ refit by L1 on every training frame and the result is saved
 as <code>mirap_final.pt</code>. There is no best checkpoint. The <code>final</code> screen lines
 (and <code>train.log</code>) give its MAE; <code>predict = true</code> writes its predictions with
 their MAE and RMSE. A run stopped by <code>max_hours</code> writes
-<code>mirap_final.pt</code> after its last epoch too; <code>resume</code> continues from
-<code>mirap_checkpoint.pt</code>.</p>
+<code>mirap_final.pt</code> after its last epoch too, and <code>mirap train</code> returns 0 as for a finished
+run; <code>resume</code> continues from <code>mirap_checkpoint.pt</code>. <code>finished</code> of <code>result.json</code> tells
+the two apart.</p>
+<h3 id="resultjson"><code>result.json</code><a class="headerlink" href="#resultjson" title="Permanent link">&para;</a></h3>
+<p>Written after every other file, whole; removed when a run starts in the directory. While
+it is missing the run goes on or was killed.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">result</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s2">"run/result.json"</span><span class="p">))</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">result</span><span class="p">[</span><span class="s2">"finished"</span><span class="p">],</span> <span class="n">result</span><span class="p">[</span><span class="s2">"errors"</span><span class="p">][</span><span class="s2">"valid"</span><span class="p">][</span><span class="s2">"F_rmse"</span><span class="p">]</span>   <span class="c1"># meV/Å</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>finished</code></td>
+<td>all epochs of the input are done</td>
+</tr>
+<tr>
+<td><code>epoch</code>, <code>epochs</code></td>
+<td>the epochs done and those of the input</td>
+</tr>
+<tr>
+<td><code>stopped</code></td>
+<td>null, or <code>"max_hours"</code></td>
+</tr>
+<tr>
+<td><code>files</code></td>
+<td>the files written, relative to <code>out_dir</code></td>
+</tr>
+<tr>
+<td><code>lammps_error</code></td>
+<td>null, or why <code>mirap.txt</code> (MIRAP-X: <code>mirap_mliap.pt</code>) was not written</td>
+</tr>
+<tr>
+<td><code>frames</code>, <code>atoms</code></td>
+<td>their numbers in the <code>train</code>, <code>valid</code> and <code>test</code> sets that exist</td>
+</tr>
+<tr>
+<td><code>errors</code></td>
+<td>per set <code>E_mae</code>, <code>F_mae</code>, <code>S_mae</code>, <code>E_rmse</code>, <code>F_rmse</code>, <code>S_rmse</code> of the final model, with magnetic moments also <code>M_mae</code>, <code>M_rmse</code>; <code>train</code> on the training sample; null where no frame has the label</td>
+</tr>
+<tr>
+<td><code>units</code></td>
+<td>those of <code>E</code>, <code>F</code>, <code>S</code> and <code>M</code></td>
+</tr>
+<tr>
+<td><code>energy_references</code></td>
+<td>per element (eV)</td>
+</tr>
+<tr>
+<td><code>seed</code>, <code>mirap</code>, <code>commit</code>, <code>torch</code>, <code>date</code></td>
+<td>the seed and the provenance</td>
+</tr>
+</tbody>
+</table>
 <h3 id="lossout"><code>loss.out</code><a class="headerlink" href="#lossout" title="Permanent link">&para;</a></h3>
 <p>Two comment lines, then one row per evaluated epoch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a># mirap loss.out 3 · MAE: E meV/atom, F meV/Å, S GPa
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a># epoch lr loss train_E train_F train_S valid_E valid_F valid_S time_s
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>1 3.4000e-03 2.502138e+02 nan nan nan 283.15 5093.3 22.457 0.57
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a># mirap loss.out 3 · MAE: E meV/atom, F meV/Å, S GPa
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a># epoch lr loss train_E train_F train_S valid_E valid_F valid_S time_s
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>1 3.4000e-03 2.502138e+02 nan nan nan 283.15 5093.3 22.457 0.57
 </code></pre></div>
 <table>
 <thead>
@@ -1772,6 +1932,10 @@ their MAE and RMSE. A run stopped by <code>max_hours</code> writes
 <tr>
 <td><code>valid_E</code>, <code>valid_F</code>, <code>valid_S</code></td>
 <td>the same on the validation set; <code>nan</code> without one</td>
+</tr>
+<tr>
+<td><code>train_M</code>, <code>valid_M</code></td>
+<td>models with <code>spin</code> only: MAE of the magnetic forces (meV/μB)</td>
 </tr>
 <tr>
 <td><code>time_s</code></td>
@@ -1802,12 +1966,12 @@ loss and the training and validation MAEs over the epochs.</p>
 </tr>
 <tr>
 <td><code>meta</code></td>
-<td>provenance and results (below)</td>
+<td>provenance (below)</td>
 </tr>
 </tbody>
 </table>
 <p><code>meta</code> holds <code>mirap</code> (version), <code>commit</code> (git commit of the source, <code>+</code> for
-local changes, or null), <code>torch</code> and <code>date</code>. Training adds:</p>
+local changes, or null), <code>torch</code> and <code>date</code>. <code>mirap_final.pt</code> adds:</p>
 <table>
 <thead>
 <tr>
@@ -1818,19 +1982,11 @@ local changes, or null), <code>torch</code> and <code>date</code>. Training adds
 <tbody>
 <tr>
 <td><code>epoch</code></td>
-<td>the epoch of the checkpoint</td>
+<td>the epochs done</td>
 </tr>
 <tr>
-<td><code>train</code>, <code>valid</code>, <code>test</code></td>
-<td>the errors of the final model: <code>E_mae</code>, <code>F_mae</code>, <code>S_mae</code>, <code>E_rmse</code>, <code>F_rmse</code>, <code>S_rmse</code> over the whole set, unweighted (the energy per atom of each frame, every force component, the six independent stress components); <code>train</code> is the training sample.</td>
-</tr>
-<tr>
-<td><code>units</code></td>
-<td><code>{"E": "meV/atom", "F": "meV/Å", "S": "GPa"}</code></td>
-</tr>
-<tr>
-<td><code>refit</code></td>
-<td>the final refit of the energy references: <code>frames</code>, <code>median_change_meV</code>, <code>max_change_meV</code>, <code>max_change_element</code></td>
+<td><code>epochs</code></td>
+<td>the epochs of the input; a run stopped by <code>max_hours</code> has done fewer</td>
 </tr>
 </tbody>
 </table>
@@ -1878,6 +2034,11 @@ a MoLE model, the composition and the expert weights <span class="arithmatex">\(
 <td><code>force</code></td>
 <td>(atoms, 6)</td>
 <td>forces (eV/Å): reference <code>x y z</code>, predicted <code>x y z</code></td>
+</tr>
+<tr>
+<td><code>mforce</code></td>
+<td>(atoms, 6)</td>
+<td>models with <code>spin</code> only: magnetic forces (eV/μB), in the same order</td>
 </tr>
 <tr>
 <td><code>stress</code></td>

@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/tutorials/first-model/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/tutorials/first-model/">
       
       
         <link rel="prev" href="../../theory/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -1119,6 +1138,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../md/mirap-x/" class="md-nav__link">
         
   
@@ -1461,6 +1508,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1696,7 +1770,7 @@ errors. The errors are MAEs: E in meV/atom, F in meV/Å and S in GPa.
 <a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>        valid MAE E 1.53 meV/atom · F 62.1 meV/Å · S 0.1958 GPa
 <a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>        test  MAE E 2.64 meV/atom · F 88.4 meV/Å · S 0.2066 GPa
 <a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>lammps  mirap.txt: pair_style mirap/kk
-<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>files   run/{mirap_final.pt, mirap.txt, input_full.toml, loss.out, train.log, mirap_checkpoint.pt}
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>files   run/{mirap_final.pt, mirap.txt, input_full.toml, loss.out, train.log, mirap_checkpoint.pt, result.json}
 </code></pre></div>
 <p>The first step traces and compiles the force graph, and the first epoch also
 compiles the evaluation graph. After that, an epoch takes about 2 s.</p>

@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/models/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/models/">
       
       
         <link rel="prev" href="../md/check/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -967,6 +986,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../md/mirap-x/" class="md-nav__link">
         
   
@@ -1416,6 +1463,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1581,6 +1655,11 @@ the kernel keeps only these and adapts the model to the simulated composition
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mirap.calculator</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIRAPCalculator</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">atoms</span><span class="o">.</span><span class="n">calc</span> <span class="o">=</span> <span class="n">MIRAPCalculator</span><span class="p">(</span><span class="s2">"mirap-m-omat.pt"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
 </code></pre></div>
+<p><a href="../md/mdapy/">MDAPY</a> reads the compressed model file of the release as it is, on
+CPUs and GPUs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.calculators</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIRAP</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">MIRAP</span><span class="p">(</span><span class="s2">"mirap-m-omat.txt.xz"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+</code></pre></div>
 <p>To adapt a model to your own data, see <a href="../tutorials/fine-tuning/">Fine-tune a pretrained model</a>.</p>
 <h2 id="which-one-to-use">Which one to use<a class="headerlink" href="#which-one-to-use" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1592,7 +1671,8 @@ the kernel keeps only these and adapts the model to the simulated composition
   data, phase diagrams and convex hulls.</li>
 <li><strong>The tier</strong> trades speed for accuracy: S is the fastest, X the most
   accurate. S, M, L and XL run in <code>pair_style mirap/kk</code>; X runs through
-  LAMMPS' ML-IAP interface or the ASE calculator and is much slower.</li>
+  LAMMPS' ML-IAP interface, <a href="../md/mdapy/#every-model-through-pytorch">MDAPY's <code>Torch</code></a>
+  or the ASE calculator and is much slower.</li>
 <li><strong>Close encounters</strong> (radiation damage, high pressure): the small tiers
   S and M are the most robust at short distances. Every tier has the
   typewise ZBL repulsion.</li>

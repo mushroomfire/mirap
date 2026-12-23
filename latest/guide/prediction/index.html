@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/guide/prediction/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/guide/prediction/">
       
       
         <link rel="prev" href="../outputs/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -1069,6 +1088,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../md/mirap-x/" class="md-nav__link">
         
   
@@ -1411,6 +1458,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1536,6 +1610,9 @@ dynamics runs use the MD kernel (<a href="../../md/">Molecular dynamics</a>).</p
   and clusters a vacuum box.</li>
 <li>A model with composition experts uses the composition of each structure
   it is given; no <code>--composition</code> is needed here.</li>
+<li>A model with <a href="../input-parameters/#magnetic-moments-spin"><code>spin</code></a> takes the moments of
+  <code>atoms.set_initial_magnetic_moments</code> (vectors, or numbers along z; zero when not set) as they
+  are, without relaxing them; <code>atoms.calc.results["mforces"]</code> holds the magnetic forces (eV/μB).</li>
 </ul>
 <p>It works with every ASE tool (optimisers, NEB, phonons, …):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ase.filters</span><span class="w"> </span><span class="kn">import</span> <span class="n">FrechetCellFilter</span>
@@ -1600,6 +1677,11 @@ the final model, on the ranks of the training. One compressed archive per set
 <td><code>force</code></td>
 <td>(atoms, 6)</td>
 <td>forces (eV/Å): reference x y z, predicted x y z</td>
+</tr>
+<tr>
+<td><code>mforce</code></td>
+<td>(atoms, 6)</td>
+<td>models with <code>spin</code> only: magnetic forces (eV/μB): reference x y z, predicted x y z</td>
 </tr>
 <tr>
 <td><code>stress</code></td>

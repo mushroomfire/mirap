@@ -12,10 +12,10 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/md/mirap-x/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/md/mirap-x/">
       
       
-        <link rel="prev" href="../lammps/">
+        <link rel="prev" href="../mdapy/">
       
       
         <link rel="next" href="../check/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -969,6 +988,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1394,6 +1441,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1639,7 +1713,9 @@ package installed there (<a href="../../installation/#ml-iap">Installation</a>):
 </tr>
 </tbody>
 </table>
-<p>The export takes a few minutes (tracing the force graph and compiling it).
+<p>The export takes a few minutes (tracing the force graph and compiling it). It
+needs a C++ compiler, and for an NVIDIA GPU the CUDA toolkit, found through
+<code>CUDA_HOME</code>.
 Load the package with the libtorch of the PyTorch that exported it; build the
 plugin as in <a href="../../installation/#pair_style-miraptorch">Installation</a>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>plugin load /path/to/build_torch/mirap_torch.so
@@ -1705,7 +1781,7 @@ plugin as in <a href="../../installation/#pair_style-miraptorch">Installation</a
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../lammps/" class="md-footer__link md-footer__link--prev" aria-label="Previous: LAMMPS with mirap/kk">
+          <a href="../mdapy/" class="md-footer__link md-footer__link--prev" aria-label="Previous: MIRAP in MDAPY">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1715,7 +1791,7 @@ plugin as in <a href="../../installation/#pair_style-miraptorch">Installation</a
                 Previous
               </span>
               <div class="md-ellipsis">
-                LAMMPS with mirap/kk
+                MIRAP in MDAPY
               </div>
             </div>
           </a>

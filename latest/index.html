@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/">
       
       
       
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="stylesheets/extra.css">
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -380,6 +380,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -1032,6 +1051,34 @@
   
   
     <li class="md-nav__item">
+      <a href="md/mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="md/mirap-x/" class="md-nav__link">
         
   
@@ -1374,6 +1421,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1460,8 +1534,11 @@ simulations of large systems on GPUs.</p>
 <li><strong>Training.</strong> Train on your own data, from a few thousand structures on one GPU to
   10⁸ structures on several GPUs; fine-tune a pretrained model; select new
   structures for DFT by active learning.</li>
-<li><strong>Molecular dynamics.</strong> <code>pair_style mirap/kk</code> for LAMMPS on NVIDIA and AMD GPUs,
-  one or many, and on CPUs; an ASE calculator for Python.</li>
+<li><strong>Molecular dynamics.</strong> <a href="md/mdapy/">MDAPY</a>, in Python, is the MD platform with the
+  most complete support: it runs every MIRAP model, X and models with magnetic moments
+  included, on CPUs and NVIDIA GPUs. For LAMMPS there is
+  <a href="md/lammps/"><code>pair_style mirap/kk</code></a>, on NVIDIA and AMD GPUs, one or many, and on
+  CPUs; for ASE a <a href="guide/prediction/#molecular-dynamics-with-ase">calculator</a>.</li>
 <li><strong>Pretrained models.</strong> Released with mirap: universal models for 89 elements in
   five sizes, from the fastest (S) to the most accurate (X), and models for organic
   molecules, ready to run or to fine-tune.</li>

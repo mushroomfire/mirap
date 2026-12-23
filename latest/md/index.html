@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.0/md/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/md/">
       
       
         <link rel="prev" href="../guide/prediction/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -382,6 +382,25 @@
         </a>
       </li>
     
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../release-notes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Release notes
+
+      </a>
+    </li>
   
 
       
@@ -1052,6 +1071,34 @@
   
   
     <li class="md-nav__item">
+      <a href="mdapy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MIRAP in MDAPY
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="mirap-x/" class="md-nav__link">
         
   
@@ -1394,6 +1441,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -1474,8 +1548,8 @@
 
 
 <h1 id="molecular-dynamics">Molecular dynamics<a class="headerlink" href="#molecular-dynamics" title="Permanent link">&para;</a></h1>
-<p>A trained MIRAP model runs in LAMMPS or, for smaller systems, in Python with
-ASE. Which engine to use depends on the model:</p>
+<p>A trained MIRAP model runs in LAMMPS or in Python, with MDAPY or ASE. Which
+engine to use depends on the model:</p>
 <table>
 <thead>
 <tr>
@@ -1488,12 +1562,12 @@ ASE. Which engine to use depends on the model:</p>
 <tr>
 <td>S, M, L, XL, and models you train with these presets or other local and message-passing architectures</td>
 <td><strong><code>pair_style mirap/kk</code></strong> (<a href="lammps/">LAMMPS with mirap/kk</a>)</td>
-<td><code>MIRAPMDCalculator</code> (<a href="../guide/prediction/#molecular-dynamics-with-ase">Python</a>)</td>
+<td>MDAPY's <code>MIRAP</code> (<a href="mdapy/">MIRAP in MDAPY</a>), <code>MIRAPMDCalculator</code> (<a href="../guide/prediction/#molecular-dynamics-with-ase">Python</a>)</td>
 </tr>
 <tr>
 <td>X (MIRAP-X layers)</td>
 <td><code>pair_style mliap unified</code> or <code>pair_style mirap/torch</code> (<a href="mirap-x/">MIRAP-X in LAMMPS</a>)</td>
-<td><code>MIRAPMDCalculator</code></td>
+<td>MDAPY's <code>Torch</code> (<a href="mdapy/#every-model-through-pytorch">MIRAP in MDAPY</a>), <code>MIRAPMDCalculator</code></td>
 </tr>
 </tbody>
 </table>
@@ -1506,6 +1580,10 @@ ASE. Which engine to use depends on the model:</p>
   LAMMPS' ML-IAP interface or through mirap's libtorch plugin
   <code>mirap/torch</code>. Both also run the other models, but <code>mirap/kk</code> runs those
   about 70 times faster in a twentieth of the memory.</li>
+<li><strong>MDAPY</strong> (<code>mdapy.calculators.MIRAP</code>) reads the same model file as <code>mirap/kk</code>
+  and runs it on CPUs or NVIDIA GPUs, one or many, in MDAPY's molecular dynamics and
+  property workflows (elastic constants, phonons, defects, ...), with neither LAMMPS
+  nor PyTorch. Its calculator <code>Torch</code> runs X there, as a compiled PyTorch model.</li>
 <li><strong>ASE</strong> (<code>MIRAPMDCalculator</code>) suits small systems, quick tests and workflows
   in Python. It runs every model, X included.</li>
 </ul>
