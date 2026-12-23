@@ -736,6 +736,22 @@ def save_checkpoint(path, model: MIRAPModel, meta: Optional[Dict] = None):
     _save_whole(checkpoint(model, meta), path)
 
 
+def write_result(path: str, result: Dict):
+    """``result.json``: strict JSON (null for a number that is not finite),
+    written whole, then renamed."""
+    def plain(x):
+        if isinstance(x, dict):
+            return {k: plain(v) for k, v in x.items()}
+        if isinstance(x, (list, tuple)):
+            return [plain(v) for v in x]
+        return None if isinstance(x, float) and not math.isfinite(x) else x
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(plain(result), f, indent=1, ensure_ascii=False, allow_nan=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
 # energy_loss / force_loss "squared": the decay per step of the running energy MAE and mean force error
 # (about the last 100 steps) and their floors (eV/atom, eV/Å)
 E_SCALE_DECAY = 0.99
@@ -748,6 +764,7 @@ LAMMPS_FILE = "mirap.txt"             # the trained model for pair_style mirap/k
 MLIAP_FILE = "mirap_mliap.pt"         # MIRAP-X: the trained model for pair_style mliap unified
 PREDICT_DIR = "predict"               # predict = true: the final model's {train,valid,test}.npz
 LOG_FILE = "train.log"                # every line of the screen output (appended on resume)
+RESULT_FILE = "result.json"           # how the run ended, for scripts: written last, absent while it runs
 
 
 def _tee(log, path: str):
@@ -1084,6 +1101,8 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                      + ".", unset=True)
     if comm.main:
         os.makedirs(tc.out_dir, exist_ok=True)
+        if os.path.exists(os.path.join(tc.out_dir, RESULT_FILE)):
+            os.remove(os.path.join(tc.out_dir, RESULT_FILE))     # of an earlier run
         write_full_input(full_cfg, tc)
         log = _tee(log, os.path.join(tc.out_dir, LOG_FILE))
     for line in report.banner_lines():
@@ -1605,7 +1624,7 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
                 predicted.append(f"{PREDICT_DIR}/{name}.npz")
                 log(f"predict {prediction_summary(name, err, st.n)}")
     # the model for LAMMPS (a failure here costs the run nothing: the export commands do the same)
-    md_files = []
+    md_files, md_error = [], None
     if comm.main:
         try:
             md, why = write_lammps_model(os.path.join(tc.out_dir, FINAL_FILE), tc.out_dir)
@@ -1614,11 +1633,23 @@ def train(cfg: Optional[MIRAPConfig], tc: TrainConfig, log=print) -> MIRAPModel:
             log(f"lammps  {md}: pair_style {style}" + (
                 f" (generic readout kernels: {'; '.join(why)})" if why else ""))
         except Exception as e:      # noqa: BLE001 (reported, the training result stands)
-            log(f"lammps  no LAMMPS file written ({type(e).__name__}: {e}); "
+            md_error = f"{type(e).__name__}: {e}"
+            log(f"lammps  no LAMMPS file written ({md_error}); "
                 f"mirap export {FINAL_FILE} {LAMMPS_FILE} writes it")
-    log(f"files   {report.rel(tc.out_dir)}/{{" + ", ".join(
-        [FINAL_FILE] + md_files + [FULL_INPUT_FILE, "loss.out", LOG_FILE] + predicted
-        + ([CHECKPOINT_FILE] if tc.checkpoint_every else [])) + "}")
+    files = ([FINAL_FILE] + md_files + [FULL_INPUT_FILE, "loss.out", LOG_FILE] + predicted
+             + ([CHECKPOINT_FILE] if tc.checkpoint_every else []))
+    log(f"files   {report.rel(tc.out_dir)}/{{" + ", ".join(files + [RESULT_FILE]) + "}")
+    if comm.main:
+        sets = {k: st for k, st in (("train", store), ("valid", vstore), ("test", tstore)) if st}
+        write_result(os.path.join(tc.out_dir, RESULT_FILE), {
+            "finished": last_epoch == tc.epochs, "epoch": last_epoch, "epochs": tc.epochs,
+            "stopped": None if last_epoch == tc.epochs else "max_hours",
+            "files": files, "lammps_error": md_error,
+            "frames": {k: int(st.n) for k, st in sets.items()},
+            "atoms": {k: int(store_atom_count(st)) for k, st in sets.items()},
+            "errors": res, "units": {"E": "meV/atom", "F": "meV/Å", "S": "GPa"},
+            "energy_references": dict(zip(model.cfg.type_names, model.e_ref.detach().double().cpu().tolist())),
+            "seed": tc.seed, **report.run_meta()})
     comm.close()
     return model
 
