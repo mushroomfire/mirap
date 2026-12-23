@@ -46,6 +46,12 @@ taken.
 | `grade_max` | none | Frames above it are not candidates either. |
 | `output_xyz` | none | Write the chosen frames here (`DATA` must be an XYZ file). |
 | `output_active_set` | none | Save the active set extended by the chosen frames. |
+| `output_grades` | none | Save `index`, `grade_at_choice` and `grade` here (`.npz`). |
+
+`build_active_set(..., output_report="active_set.json")` writes how the active set came
+out: `converged` (every training atom has a grade of at most `tol`), `train_gamma_max`
+(their largest grade), `n_frames`, `tol`, `features` (K below), and in `elements` for
+each element `atoms`, `rank` and `train_gamma_max`.
 
 The frames with the largest grades lie farthest from the training set and can be
 unphysical, e.g. after the simulation went wrong. Look at them before sending them
@@ -61,9 +67,11 @@ print((g["grade"] > 1).mean())        # fraction of extrapolating frames
 ```
 
 or `mirap extrapolation grade mirap_final.pt active_set.pt md.xyz --out grades.npz [--per-atom]`.
-The command-line options `--rcond`, `--tol` (of `build`), `--grade-min`, `--grade-max`,
-`--out-active-set` (of `select`), `--dtype`, `--batch-atoms`, `--device` and `--energy-key`
-correspond to the Python arguments of the same names.
+The command-line options `--rcond`, `--tol` (of `build`), `--grade-min`, `--grade-max`
+(of `select`), `--dtype`, `--batch-atoms`, `--device` and `--energy-key` correspond to
+the Python arguments of the same names, and `--out-active-set`, `--out-grades` (of
+`select`) and `--out-report` (of `build`) to `output_active_set`, `output_grades` and
+`output_report`.
 
 | Key | Shape | Meaning |
 |---|---|---|

@@ -53,6 +53,7 @@ was not evaluated. There is no RMSE column and no best-epoch mark.
 | `mirap.txt` | at the end | the trained model for LAMMPS `pair_style mirap/kk`: every element, the composition experts kept (`mirap export` writes the same file) |
 | `mirap_mliap.pt` | at the end, MIRAP-X | instead of `mirap.txt`: the model for LAMMPS `pair_style mliap unified` (float32; its layers are compiled at the first step in LAMMPS, uncompiled if that fails; `mirap lammps_mliap` writes it with other options) |
 | `loss.out` | every evaluated epoch | text table of the MAE |
+| `result.json` | last | how the run ended, for scripts ([below](#resultjson)) |
 | `mirap_checkpoint.pt` | every `checkpoint_every` epochs (default 1; 0: never), after the last epoch and when `max_hours` stops the run | the whole training state, kept after the run; `resume` continues from it |
 | `arrays/{train,valid,test}/` | XYZ input, once | the converted array datasets |
 
@@ -62,15 +63,33 @@ as `mirap_final.pt`. There is no best checkpoint. The `final` screen lines
 (and `train.log`) give its MAE; `predict = true` writes its predictions with
 their MAE and RMSE. A run stopped by `max_hours` writes
 `mirap_final.pt` after its last epoch too, and `mirap train` returns 0 as for a finished
-run; `resume` continues from `mirap_checkpoint.pt`. A run is finished when `epoch`
-equals `epochs` in the `meta` of `mirap_final.pt`:
+run; `resume` continues from `mirap_checkpoint.pt`. `finished` of `result.json` tells
+the two apart.
+
+### `result.json`
+
+Written after every other file, whole; removed when a run starts in the directory. While
+it is missing the run goes on or was killed.
 
 ```python
-import torch
+import json
 
-meta = torch.load("run/mirap_final.pt", map_location="cpu", weights_only=False)["meta"]
-finished = meta["epoch"] == meta["epochs"]
+result = json.load(open("run/result.json"))
+result["finished"], result["errors"]["valid"]["F_rmse"]   # meV/Å
 ```
+
+| key | content |
+|---|---|
+| `finished` | all epochs of the input are done |
+| `epoch`, `epochs` | the epochs done and those of the input |
+| `stopped` | null, or `"max_hours"` |
+| `files` | the files written, relative to `out_dir` |
+| `lammps_error` | null, or why `mirap.txt` (MIRAP-X: `mirap_mliap.pt`) was not written |
+| `frames`, `atoms` | their numbers in the `train`, `valid` and `test` sets that exist |
+| `errors` | per set `E_mae`, `F_mae`, `S_mae`, `E_rmse`, `F_rmse`, `S_rmse` of the final model; `train` on the training sample; null where no frame has the label |
+| `units` | those of `E`, `F` and `S` |
+| `energy_references` | per element (eV) |
+| `seed`, `mirap`, `commit`, `torch`, `date` | the seed and the provenance |
 
 ### `loss.out`
 
