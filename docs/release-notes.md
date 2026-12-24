@@ -14,6 +14,15 @@ In development, not on PyPI yet.
   semiconductors with charged defects, and gives atomic charges. It runs through the ASE
   calculator. The interface may still change, and there are no pretrained models with
   charge yet.
+- **A model file for MIRAP-X.** `mirap export` writes X as a
+  [`mirap 6` file](reference/model-file.md#mirap-x), which
+  [MDAPY's calculator `MIRAP`](md/mdapy.md#mirap-x) runs on a GPU without PyTorch.
+
+**Faster**
+
+- `mirap export_pt2 --mdapy` of a MIRAP-X model: its layers take only the pairs within
+  their own cutoff. For the X preset on a V100, 4,000 atoms, 29 % less time per step and
+  17 % less memory, with the same energies and forces.
 
 ## 1.1.0
 

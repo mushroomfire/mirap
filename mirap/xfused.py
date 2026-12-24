@@ -111,8 +111,10 @@ def _rs_ref(y, dp, w, pi, n_atoms: int, l_max: int, m_max: int):
 
 def _project(dd, tb, l_max: int):
     """d D (P, S) projected onto the tangent basis tb (P, 3, S) degree by
-    degree (mirap.so2.tangent_basis); tb empty: unchanged."""
-    if tb.numel() == 0:
+    degree (mirap.so2.tangent_basis); tb of one dimension, empty: unchanged
+    (not by its number of elements: that of the pairs may be known only when
+    a compiled graph runs)."""
+    if tb.dim() == 1:
         return dd
     out, o = [], 0
     for l in range(l_max + 1):
@@ -126,7 +128,7 @@ def _project(dd, tb, l_max: int):
 
 def _project_fast(dd, tb, l_max: int):
     """:func:`_project` in one kernel on a GPU (the operations' cotangents)."""
-    if tb.numel() == 0 or not _use_triton(dd):
+    if tb.dim() == 1 or not _use_triton(dd):
         return _project(dd, tb, l_max)
     dd, tb = dd.contiguous(), tb.contiguous()
     P, S = tb.shape[0], tb.shape[2]
@@ -743,7 +745,7 @@ def _blocks(C: int) -> Tuple[int, int]:
 def _dd_buffer(dp: torch.Tensor, tb: torch.Tensor, l_max: int, NCB: int):
     """The kernels' d D output: (P, S), or with a tangent basis its coefficients
     (P, L+1, 3); zeroed when channel blocks add into it."""
-    proj = tb.numel() > 0
+    proj = tb.dim() > 1
     shape = (dp.shape[0], l_max + 1, 3) if proj else dp.shape
     new = torch.zeros if NCB > 1 else torch.empty
     return new(shape, dtype=dp.dtype, device=dp.device), proj
@@ -751,7 +753,7 @@ def _dd_buffer(dp: torch.Tensor, tb: torch.Tensor, l_max: int, NCB: int):
 
 def _dd_result(dd: torch.Tensor, tb: torch.Tensor, l_max: int) -> torch.Tensor:
     """d D from the kernels' output: d D_rj = sum_a u_a tb_a,rj degree by degree."""
-    if tb.numel() == 0:
+    if tb.dim() == 1:
         return dd
     if _use_triton(dd):
         P, S = tb.shape[0], tb.shape[2]
@@ -1026,7 +1028,7 @@ def _grb_backward(ops, ctx, grads):
     d_go, d_n, d_d, d_g = ops["gather_rotate_bwd2"](go, n, _zeros(u_n, n), pi, pj, dp, _zeros(u_d, dp), gains,
                                                     _zeros(u_g, gains), tb, *ctx.lm)
     d_tb = None
-    if ctx.hessian and ctx.needs_input_grad[6] and tb.numel() > 0 and u_d is not None:
+    if ctx.hessian and ctx.needs_input_grad[6] and tb.dim() > 1 and u_d is not None:
         x = ops["gather_rotate_bwd"](go, n, pi, pj, dp, gains, tb.new_empty(0), False, *ctx.lm)[1]
         d_tb = _tb_cotangent(x, u_d, tb, ctx.lm[0])
     return d_go, d_n, None, None, d_d, d_g, d_tb, None, None, None
@@ -1045,7 +1047,7 @@ def _rsb_backward(ops, ctx, grads):
     d_ga, d_y, d_d, d_w = ops["rotate_scatter_bwd2"](ga, y, _zeros(v_y, y), pi, dp, _zeros(v_d, dp), w,
                                                      _zeros(v_w, w), tb, *ctx.lm)
     d_tb = None
-    if ctx.hessian and ctx.needs_input_grad[5] and tb.numel() > 0 and v_d is not None:
+    if ctx.hessian and ctx.needs_input_grad[5] and tb.dim() > 1 and v_d is not None:
         x = ops["rotate_scatter_bwd"](ga, y, dp, w, pi, tb.new_empty(0), False, *ctx.lm)[1]
         d_tb = _tb_cotangent(x, v_d, tb, ctx.lm[0])
     return d_ga, d_y, d_d, d_w, None, d_tb, None, None, None

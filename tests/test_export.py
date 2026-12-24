@@ -55,8 +55,8 @@ def test_another_format_version_is_refused(frames, tmp_path):
     export_mirap(model, str(path))
     text = path.read_text()
     assert text.startswith("mirap 4\n")
-    path.write_text("mirap 6" + text[len("mirap 4"):])
-    with pytest.raises(ValueError, match="only 'mirap 4' and"):
+    path.write_text("mirap 7" + text[len("mirap 4"):])
+    with pytest.raises(ValueError, match="only 'mirap 4', 'mirap 5'"):
         read_mirap(str(path))
 
 

@@ -6,7 +6,7 @@ engine to use depends on the model:
 | model | LAMMPS | Python |
 |---|---|---|
 | S, M, L, XL, and models you train with these presets or other local and message-passing architectures | **`pair_style mirap/kk`** ([LAMMPS with mirap/kk](lammps.md)) | MDAPY's `MIRAP` ([MIRAP in MDAPY](mdapy.md)), `MIRAPMDCalculator` ([Python](../guide/prediction.md#molecular-dynamics-with-ase)) |
-| X (MIRAP-X layers) | `pair_style mliap unified` or `pair_style mirap/torch` ([MIRAP-X in LAMMPS](mirap-x.md)) | MDAPY's `Torch` ([MIRAP in MDAPY](mdapy.md#every-model-through-pytorch)), `MIRAPMDCalculator` |
+| X (MIRAP-X layers) | `pair_style mliap unified` or `pair_style mirap/torch` ([MIRAP-X in LAMMPS](mirap-x.md)) | MDAPY's `MIRAP` on a GPU ([MIRAP in MDAPY](mdapy.md#mirap-x)) or `Torch` ([compiled PyTorch](mdapy.md#every-model-through-pytorch)), `MIRAPMDCalculator` |
 
 - **`mirap/kk`** is the MD kernel of MIRAP: the whole step on the GPU (or on
   CPU threads) in float32, on one or many GPUs, up to tens of millions of
@@ -19,7 +19,8 @@ engine to use depends on the model:
 - **MDAPY** (`mdapy.calculators.MIRAP`) reads the same model file as `mirap/kk`
   and runs it on CPUs or NVIDIA GPUs, one or many, in MDAPY's molecular dynamics and
   property workflows (elastic constants, phonons, defects, ...), with neither LAMMPS
-  nor PyTorch. Its calculator `Torch` runs X there, as a compiled PyTorch model.
+  nor PyTorch. It runs X on a GPU from its own model file, or as a compiled PyTorch
+  model with the calculator `Torch`.
 - **ASE** (`MIRAPMDCalculator`) suits small systems, quick tests and workflows
   in Python. It runs every model, X included.
 
