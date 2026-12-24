@@ -1555,6 +1555,9 @@ earlier 1.x version work in the later ones.</p>
 <li><strong>A model file for MIRAP-X.</strong> <code>mirap export</code> writes X as a
   <a href="../reference/model-file/#mirap-x"><code>mirap 6</code> file</a>, which
   <a href="../md/mdapy/#mirap-x">MDAPY's calculator <code>MIRAP</code></a> runs on a GPU without PyTorch.</li>
+<li><strong><code>mirap export MODEL.pt --training MODEL.npz</code></strong> writes the
+  <a href="../reference/export/#parameters-for-fine-tuning-in-mdapy">parameters of a model</a> of the sizes S
+  to XL for a fine-tuning by MDAPY's trainer, which does not use PyTorch.</li>
 </ul>
 <p><strong>Faster</strong></p>
 <ul>
