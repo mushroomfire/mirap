@@ -17,6 +17,9 @@ In development, not on PyPI yet.
 - **A model file for MIRAP-X.** `mirap export` writes X as a
   [`mirap 6` file](reference/model-file.md#mirap-x), which
   [MDAPY's calculator `MIRAP`](md/mdapy.md#mirap-x) runs on a GPU without PyTorch.
+- **`mirap export MODEL.pt --training MODEL.npz`** writes the
+  [parameters of a model](reference/export.md#parameters-for-fine-tuning-in-mdapy) of the sizes S
+  to XL for a fine-tuning by MDAPY's trainer, which does not use PyTorch.
 
 **Faster**
 

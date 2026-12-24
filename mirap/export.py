@@ -218,7 +218,9 @@ the decompressor of LAMMPS.
 """
 
 import bz2
+import dataclasses
 import gzip
+import json
 import lzma
 import math
 import os
@@ -1211,12 +1213,67 @@ def _program(m: Dict, A0, X, extra, N: int, dt, spin=()) -> List[torch.Tensor]:
     return feats
 
 
+# ---------------------------------------------------------------------------
+# The parameters for a training by MDAPY
+
+TRAINING_FORMAT, TRAINING_VERSION = "mirap training", 1
+
+
+def export_training(checkpoint: str, path: str) -> MIRAPModel:
+    """Write the model of ``checkpoint`` as a NumPy archive from which
+    ``mdapy.mlip.train_mirap`` can start a fine-tuning; returns the model.
+
+    The arrays are the trained parameters, the energy references ``e_ref`` and
+    the scaling of the descriptor (``q_mean``, ``q_inv_std``; of a message
+    layer ``mp.m_mean``, ``mp.m_inv_std``), each under its name in the
+    ``state_dict`` and in the precision of the checkpoint. ``header`` is a JSON
+    text: ``format`` and its ``version``, the version of ``mirap`` that wrote
+    the file, and ``model``, the resolved configuration.
+
+    A model with MIRAP-X layers, magnetic moments, charge, several message
+    layers or a ZBL takeover raises ValueError: MDAPY does not train these."""
+    from . import report
+    from .train import load_model
+
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=False)["state_dict"]
+    model = load_model(checkpoint, dtype=saved["e_ref"].dtype)
+    has = {"MIRAP-X layers (xnet)": model.xnet is not None,
+           "magnetic moments (spin)": model.spin is not None,
+           "charge": model.charge is not None,
+           "several message layers (mp.layers)": len(model.mp_stack) > 1,
+           "a ZBL takeover (zbl_takeover)": model.has_takeover}
+    has = [what for what, there in has.items() if there]
+    if has:
+        raise ValueError(f"{checkpoint}: MDAPY does not train a model with {' and '.join(has)}; "
+                         "fine-tune it with mirap train (init_from)")
+    arrays = {k: p for k, p in model.named_parameters() if p.numel()}
+    arrays.update((k, b) for k, b in model.named_buffers()
+                  if k in ("q_mean", "q_inv_std", "mp.m_mean", "mp.m_inv_std"))
+    header = {"format": TRAINING_FORMAT, "version": TRAINING_VERSION, "mirap": report.version(),
+              "model": dataclasses.asdict(model.cfg)}
+    # written whole, then renamed
+    with open(f"{path}.tmp", "wb") as f:
+        np.savez(f, header=np.array(json.dumps(header)),
+                 **{k: v.detach().numpy() for k, v in arrays.items()})
+    os.replace(f"{path}.tmp", path)
+    return model
+
+
 def main(argv: List[str] = None):
     import sys
 
     from .train import load_model
 
     argv = list(sys.argv[1:] if argv is None else argv)
+    training = "--training" in argv
+    if training and len(argv) == 3 and argv[1] == "--training" and argv[2].endswith(".npz"):
+        try:
+            model = export_training(argv[0], argv[2])
+        except ValueError as error:
+            raise SystemExit(f"mirap export: {error}")
+        print(f"wrote {argv[2]}: the parameters of {len(model.cfg.type_names)} elements for a "
+              "fine-tuning by MDAPY (train_mirap, start)")
+        return 0
     opts = {}
     for flag in ("--composition", "--elements"):      # each takes the words up to the next flag
         if flag in argv:
@@ -1226,11 +1283,13 @@ def main(argv: List[str] = None):
             opts[flag] = argv[k + 1:e]
             argv = argv[:k] + argv[e:]
     elements, comp = opts.get("--elements"), opts.get("--composition")
-    if len(argv) != 2 or elements == [] or comp == []:
+    if training or len(argv) != 2 or elements == [] or comp == []:
         print("usage: mirap export CHECKPOINT.pt MODEL.txt[.xz] [--elements El1 El2 ...]\n"
               "       [--composition El1 El2 ... | El1:x1 El2:x2 ...]   (MoLE models: merge the\n"
               "       experts for this fixed composition; plain names = equal parts. Without it the\n"
-              "       file keeps the experts and the MD engine merges them for the simulated atoms)")
+              "       file keeps the experts and the MD engine merges them for the simulated atoms)\n"
+              "   or: mirap export CHECKPOINT.pt --training MODEL.npz   (the parameters, for a\n"
+              "       fine-tuning by MDAPY)")
         return 2
     model = load_model(argv[0], dtype=torch.float64)
     note = ""
