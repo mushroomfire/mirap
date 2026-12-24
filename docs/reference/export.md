@@ -128,6 +128,28 @@ of the ghosts go back to the owners by a reverse communication before the
 backward pass of the layer below. `kokkos/tools/gen_atom.py` also generates the
 readout of the message layers (one per distinct layer program).
 
+## Parameters for fine-tuning in MDAPY
+
+The model file is for molecular dynamics: the export folds parameters into tables, from
+which a training cannot go on. `--training` writes the parameters themselves, as a NumPy
+archive that needs no PyTorch to read:
+
+```bash
+mirap export mirap-m-omat.pt --training mirap-m-omat.npz
+```
+
+It is the start of a fine-tuning by the trainer of
+[MDAPY](https://github.com/mushroomfire/mdapy) (`mdapy.mlip.train_mirap`), in a version of
+MDAPY that takes such a start. The archive holds the trained parameters, the energy
+references and the descriptor scaling under their names in the checkpoint and in its
+precision, and `header`, a JSON text with the format and its version, the version of mirap
+and the `[model]` table. All elements and the composition experts are kept.
+
+Models with MIRAP-X layers, magnetic moments, charge, several message layers or a
+[ZBL takeover](../guide/input-parameters.md) are refused: [fine-tune](../tutorials/fine-tuning.md)
+these with `mirap train`. Of the released models of the sizes S to XL, those trained on
+MPtrj and on SPICE have a takeover.
+
 ## MIRAP-X
 
 `mirap export` writes a model with MIRAP-X layers as a `mirap 6` file, with the
