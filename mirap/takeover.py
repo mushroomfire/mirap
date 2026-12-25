@@ -228,6 +228,23 @@ def resolve(cfg, hist: Dict[str, List[int]]):
                                zbl_takeover_cap=cap)
 
 
+def resumed(cfg, stored):
+    """``cfg`` with ``zbl_takeover = "auto"`` replaced by the windows of ``stored``, the configuration in the
+    checkpoint of the run that is resumed, which :func:`resolve` wrote there. Unchanged without "auto", or if
+    ``stored`` cannot come from it: another cap, no windows from data, or another window of a listed pair."""
+    if not is_auto(cfg.zbl_takeover) or stored.zbl_takeover is None or is_auto(stored.zbl_takeover):
+        return cfg
+    if (list(cfg.type_names) != list(stored.type_names) or tuple(stored.zbl_takeover) != DEFAULT
+            or stored.zbl_takeover_cap != auto_cap(cfg.type_names, cfg.zbl_takeover_cap)):
+        return cfg
+    kept = pair_windows(stored.zbl_takeover_pairs or {}, stored.type_names)
+    given = pair_windows(cfg.zbl_takeover_pairs or {}, cfg.type_names)
+    if any(kept.get(pair) != window for pair, window in given.items()):
+        return cfg
+    return dataclasses.replace(cfg, zbl_takeover=stored.zbl_takeover, zbl_takeover_pairs=stored.zbl_takeover_pairs,
+                               zbl_takeover_cap=stored.zbl_takeover_cap)
+
+
 def main(argv=None):
     """mirap takeover HIST.json DEFAULT_IN DEFAULT_OUT X_CAP [X_WIDTH = 0.1] [N_EDGE = 10] [RC]: the
     TOML lines of zbl_takeover and zbl_takeover_pairs for the type names of the histogram file (RC: the radial

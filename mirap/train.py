@@ -910,10 +910,13 @@ def init_checkpoint(path: str, cfg: Optional[MIRAPConfig], what: str = "init_fro
     ``resume``). The model section of the input may be omitted; if given, it
     must be the checkpoint's architecture, or for ``init_from`` that plus
     ``spin`` (:func:`load_without_spin`), ``charge``
-    (:func:`fit_charge_energies`) or both."""
+    (:func:`fit_charge_energies`) or both. A resumed run whose input says
+    ``zbl_takeover = "auto"`` keeps the windows it found at its start."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
     ck_cfg = MIRAPConfig.from_dict(ck["config"])
     if cfg is not None:
+        if what == "resume":
+            cfg = takeover.resumed(cfg, ck_cfg)
         a, b = (dataclasses.asdict(resolve_config(c)) for c in (cfg, ck_cfg))
         diff = sorted(k for k in a if a[k] != b[k])
         if (diff and what == "init_from" and set(diff) <= {"spin", "charge"}

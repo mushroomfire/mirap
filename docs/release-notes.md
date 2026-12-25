@@ -3,6 +3,13 @@
 `pip install --upgrade pymirap` installs the newest version. Models and inputs of an
 earlier 1.x version work in the later ones.
 
+## Next version
+
+**Fixed**
+
+- A training with [`zbl_takeover = "auto"`](guide/input-parameters.md) resumes with its own
+  input: it was refused, as the checkpoint holds the windows found at the start.
+
 ## 1.2.0
 
 25 December 2026.
