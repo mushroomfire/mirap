@@ -3,23 +3,23 @@
 `pip install --upgrade pymirap` installs the newest version. Models and inputs of an
 earlier 1.x version work in the later ones.
 
-## Next version
+## 1.2.0
 
-In development, not on PyPI yet.
+25 December 2026.
 
 **New**
 
-- **Total charge of the cell, a first version.** A model can take the total charge as an
-  input ([`charge`](guide/input-parameters.md#total-charge-charge)), for insulators and
-  semiconductors with charged defects, and gives atomic charges. It runs through the ASE
-  calculator. The interface may still change, and there are no pretrained models with
-  charge yet.
 - **A model file for MIRAP-X.** `mirap export` writes X as a
   [`mirap 6` file](reference/model-file.md#mirap-x), which
   [MDAPY's calculator `MIRAP`](md/mdapy.md#mirap-x) runs on a GPU without PyTorch.
 - **`mirap export MODEL.pt --training MODEL.npz`** writes the
   [parameters of a model](reference/export.md#parameters-for-fine-tuning-in-mdapy) of the sizes S
   to XL for a fine-tuning by MDAPY's trainer, which does not use PyTorch.
+- **Experimental: total charge of the cell.** A model can take the total charge as an
+  input ([`charge`](guide/input-parameters.md#total-charge-charge)), for insulators and
+  semiconductors with charged defects, and gives atomic charges. It is not yet validated on
+  first-principles data of real materials, its interface and its results may change in any
+  version, and there are no pretrained models with charge. It runs through the ASE calculator.
 
 **Faster**
 
