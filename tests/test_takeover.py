@@ -269,6 +269,33 @@ def test_auto_windows_from_the_training_data(tmp_path):
     assert m.takeover_rout_pair[i, j].item() == 1.1
 
 
+@pytest.mark.parametrize("pairs", [None, {"Ni-Co": [1.0, 1.1]}])
+def test_a_run_with_auto_windows_resumes_with_the_same_input(tmp_path, pairs):
+    """The input still says "auto" and the checkpoint holds the windows: the run goes on with them, to the model of
+    the run without a stop. Settings that this checkpoint cannot come from are refused, and so is "auto" with
+    init_from."""
+    from mirap.train import TrainConfig, train
+    data = str(Path(__file__).parent / "data" / "CrCoNi_train.xyz")
+    cfg = _cfg(**ZBL, zbl_takeover="auto", zbl_takeover_pairs=pairs)
+    keys = dict(train_xyz=data, valid_xyz=data, epochs=2, batch_size=4, device="cpu", dtype="float64")
+    train(cfg, TrainConfig(**keys, out_dir=str(tmp_path / "whole")), log=lambda *a: None)
+    lines, cut = [], dict(keys, out_dir=str(tmp_path / "cut"), resume=True)
+    train(cfg, TrainConfig(**cut, max_hours=1e-9), log=lambda *a: None)
+    train(cfg, TrainConfig(**cut), log=lambda *a: lines.append(" ".join(map(str, a))))
+    assert any(m.startswith("resume ") and "after epoch 1 of 2" in m for m in lines)
+    whole, resumed = (load_model(str(tmp_path / d / "mirap_final.pt"), dtype=F64) for d in ("whole", "cut"))
+    assert resumed.cfg == whole.cfg and resumed.cfg.zbl_takeover == [0.5, 0.6]
+    for (name, a), (_, b) in zip(whole.state_dict().items(), resumed.state_dict().items()):
+        assert torch.equal(a, b), name
+    for other in (dict(zbl_takeover="auto", zbl_takeover_cap=0.7), dict(zbl_takeover=[0.4, 0.6]), dict(),
+                  dict(zbl_takeover="auto", zbl_takeover_pairs={"Co-Ni": [0.9, 1.1]})):
+        with pytest.raises(ValueError, match="resume .*differs.*zbl_takeover"):
+            train(_cfg(**ZBL, **other), TrainConfig(**cut), log=lambda *a: None)
+    init = dict(keys, out_dir=str(tmp_path / "new"), init_from=str(tmp_path / "whole" / "mirap_final.pt"))
+    with pytest.raises(ValueError, match="init_from .*differs.*zbl_takeover"):
+        train(cfg, TrainConfig(**init), log=lambda *a: None)
+
+
 def test_off_in_the_presets_and_auto_without_data():
     """The presets leave the takeover off, the input turns it on, and a stored window stays; a model built from
     "auto" without data has the default window on every pair and keeps "auto" in its configuration."""
