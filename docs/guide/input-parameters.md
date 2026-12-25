@@ -263,9 +263,13 @@ use `mole_experts = 8`.
 
 ### Total charge (`charge`)
 
+!!! warning "Experimental"
+    Models with charge are not yet validated on first-principles data of real materials. The keys, the
+    file format and the results may change in any version: do not rely on them for production work.
+
 | key | default | meaning |
 |---|---|---|
-| `charge` | `null` | A table (`[model.charge]`, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. `null`: without charge. |
+| `charge` | `null` | Experimental. A table (`[model.charge]`, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. `null`: without charge. |
 
 `[model.charge]` needs the key `charge` of the frames ([training data](training-data.md#total-charge)). It is
 combined with message layers (`mp`), experts and `spin`, not with MIRAP-X, and is trained without `compile`. The keys:

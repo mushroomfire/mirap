@@ -53,7 +53,7 @@ their moments. Models without `spin` ignore both columns.
 
 ### Total charge
 
-A model with [`charge`](input-parameters.md#total-charge-charge) reads the key `charge=` of the frame: the
+A model with [`charge`](input-parameters.md#total-charge-charge) (experimental) reads the key `charge=` of the frame: the
 total charge of the cell in e (+1: one electron removed), 0 for a neutral cell. A frame without it is an error
 unless the model section says `neutral_default = true`. The energies are the raw ones of the periodic cell with a
 uniform compensating background: the Coulomb energy of the model holds the finite-size term, so an energy with a
