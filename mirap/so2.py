@@ -87,14 +87,16 @@ def wigner_blocks(R: torch.Tensor, l_max: int) -> List[torch.Tensor]:
     out.append(d1)
     for l in range(2, l_max + 1):
         g, c = _coupling(l, R.dtype, R.device)
-        t = torch.einsum("abk,eaA->ekbA", g, out[-1])
+        # the products with g by matmul: einsum makes them batched products of one matrix with a row or column per
+        # edge, which PyTorch 2.16 does not compile for a CPU where the number of edges depends on the data
+        t = (out[-1].transpose(1, 2) @ g.flatten(1)).unflatten(2, g.shape[1:]).permute(0, 3, 2, 1)   # ekbA
         if torch.version.hip:
             # the sum over the 3 entries of b as products: a batched matmul with K = 3 runs at a fraction
             # of the bandwidth in hipBLASLt
             t = (t.unsqueeze(-1) * d1[:, None, :, None, :]).sum(2)
         else:
             t = torch.einsum("ekbA,ebB->ekAB", t, d1)
-        out.append(torch.einsum("ekAB,ABj->ekj", t, g) / c)
+        out.append(t.flatten(2) @ g.flatten(0, 1) / c)
     return out
 
 
