@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/guide/training-data/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/guide/training-data/">
       
       
         <link rel="prev" href="../../tutorials/active-learning/">
@@ -818,6 +818,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#total-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Total charge
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1523,6 +1534,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#total-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Total charge
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1649,6 +1671,17 @@ these names:</p>
 self-consistent calculation without constraints is at a minimum of the energy with
 respect to the moments, so it gives no <code>mforces</code>; its frames train the energy, the forces and the virial at
 their moments. Models without <code>spin</code> ignore both columns.</p>
+<h3 id="total-charge">Total charge<a class="headerlink" href="#total-charge" title="Permanent link">&para;</a></h3>
+<p>A model with <a href="../input-parameters/#total-charge-charge"><code>charge</code></a> (experimental) reads the key <code>charge=</code> of the frame: the
+total charge of the cell in e (+1: one electron removed), 0 for a neutral cell. A frame without it is an error
+unless the model section says <code>neutral_default = true</code>. The energies are the raw ones of the periodic cell with a
+uniform compensating background: the Coulomb energy of the model holds the finite-size term, so an energy with a
+finite-size correction would count it twice. Models without <code>charge</code> ignore the key.</p>
+<p>A charge can move to any atom whose level is low enough, and frames with defects alone do not tell the model how
+far the levels of ordinary atoms are from those of the defects. Add frames of the crystal without defects, at the
+temperatures and strains of the simulation, with the key <code>host_gap=</code>, the band gap of the frame (eV), and if known
+<code>vbm=</code>, its valence band maximum (eV, the eigenvalue as the code prints it): the training then keeps the levels of all
+their atoms outside the gap (<code>lambda_host</code>). Give <code>host_gap</code> only to frames without defects.</p>
 <h2 id="array-datasets">Array datasets<a class="headerlink" href="#array-datasets" title="Permanent link">&para;</a></h2>
 <p>For very large datasets the frames are stored as flat arrays in one
 directory. At training time they are memory-mapped, or loaded into RAM
@@ -1667,8 +1700,10 @@ per atom.</p>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>weight.npy  (F,)      float32  optional: the frame's weight in the loss (default 1)
 <a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>magmoms.npy (A, 3)    float32  optional: magnetic moments (μB)
 <a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>mforces.npy (A, 3)    float32  optional: magnetic forces (eV/μB)
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>labels.npy  (F,)      uint8    optional: bit mask of the labels present (1 energy, 2 forces, 4 virial, 8 magnetic forces; default all)
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>meta.json             type_names, n_frames, n_atoms, …
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>charge.npy  (F,)      float32  optional: total charge of the cell (e; NaN: not given)
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>host.npy    (F, 2)    float32  optional: host_gap and vbm (eV; NaN: not given)
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>labels.npy  (F,)      uint8    optional: bit mask of the labels present (1 energy, 2 forces, 4 virial, 8 magnetic forces; default all)
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>meta.json             type_names, n_frames, n_atoms, …
 </code></pre></div>
 <p>The virial is positive under compression, so a
 stress <span class="arithmatex">\(\sigma\)</span> (positive under tension) is stored as <span class="arithmatex">\(\mathsf W = -\sigma V\)</span>.

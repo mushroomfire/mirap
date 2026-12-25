@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/reference/export/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/reference/export/">
       
       
         <link rel="prev" href="../../models/omat24/">
@@ -1353,6 +1353,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#parameters-for-fine-tuning-in-mdapy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters for fine-tuning in MDAPY
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checking-an-exported-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1583,6 +1605,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#parameters-for-fine-tuning-in-mdapy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters for fine-tuning in MDAPY
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checking-an-exported-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1667,9 +1711,12 @@ a fixed composition:</p>
 compressed, as the released models are. The pair style and
 <code>mirap.export.read_mirap</code> read such files as they are
 (<a href="../../md/">Molecular dynamics</a>).</p>
-<p>MIRAP-X has no model-file format; use <a href="#the-pytorch-model-in-c-pt2"><code>.pt2</code></a> or
-<a href="../../md/mirap-x/#ml-iap">ML-IAP</a>. The command also prints a note when the
-model lies outside the envelope of <code>pair_style mirap/kk</code> (generic kernels).</p>
+<p>The model file of MIRAP-X (<code>mirap 6</code>) is for
+<a href="../../md/mdapy/#mirap-x">MDAPY's calculator <code>MIRAP</code></a>: <code>pair_style mirap/kk</code> does not
+read it. In LAMMPS X runs through <a href="../../md/mirap-x/#ml-iap">ML-IAP</a> or
+<a href="#the-pytorch-model-in-c-pt2"><code>.pt2</code></a>. For the other models the command prints a
+note when the model lies outside the envelope of <code>pair_style mirap/kk</code> (generic
+kernels).</p>
 <p>The same from Python:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mirap.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_model</span>
@@ -1745,6 +1792,27 @@ forward communication, and the gradients <span class="arithmatex">\(\partial E/\
 of the ghosts go back to the owners by a reverse communication before the
 backward pass of the layer below. <code>kokkos/tools/gen_atom.py</code> also generates the
 readout of the message layers (one per distinct layer program).</p>
+<h2 id="parameters-for-fine-tuning-in-mdapy">Parameters for fine-tuning in MDAPY<a class="headerlink" href="#parameters-for-fine-tuning-in-mdapy" title="Permanent link">&para;</a></h2>
+<p>The model file is for molecular dynamics: the export folds parameters into tables, from
+which a training cannot go on. <code>--training</code> writes the parameters themselves, as a NumPy
+archive that needs no PyTorch to read:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mirap<span class="w"> </span><span class="nb">export</span><span class="w"> </span>mirap-m-omat.pt<span class="w"> </span>--training<span class="w"> </span>mirap-m-omat.npz
+</code></pre></div>
+<p>It is the start of a fine-tuning by the trainer of
+<a href="https://github.com/mushroomfire/mdapy">MDAPY</a> (<code>mdapy.mlip.train_mirap</code>), from MDAPY
+<a href="../../md/mdapy/#new-from-240rc1-on">2.4.0rc1</a> on. The archive holds the trained parameters, the energy
+references and the descriptor scaling under their names in the checkpoint and in its
+precision, and <code>header</code>, a JSON text with the format and its version, the version of mirap
+and the <code>[model]</code> table. All elements and the composition experts are kept.</p>
+<p>Models with MIRAP-X layers, magnetic moments, charge, several message layers or a
+<a href="../../guide/input-parameters/">ZBL takeover</a> are refused: <a href="../../tutorials/fine-tuning/">fine-tune</a>
+these with <code>mirap train</code>. Of the released models of the sizes S to XL, those trained on
+MPtrj and on SPICE have a takeover.</p>
+<h2 id="mirap-x">MIRAP-X<a class="headerlink" href="#mirap-x" title="Permanent link">&para;</a></h2>
+<p><code>mirap export</code> writes a model with MIRAP-X layers as a <code>mirap 6</code> file, with the
+same options: <code>--elements</code>, <code>--composition</code> and compressed names. The element
+embedding of the layers becomes biases per element; composition experts, ZBL and
+its takeover are as in the other files.</p>
 <h2 id="checking-an-exported-file">Checking an exported file<a class="headerlink" href="#checking-an-exported-file" title="Permanent link">&para;</a></h2>
 <p><code>mirap.export.read_mirap(path)</code> parses a model file, and
 <code>mirap.export.energy_from_file(m, …)</code> evaluates it in float64 PyTorch,
@@ -1752,8 +1820,8 @@ exactly the way the kernel computes. This is the reference the kernel is
 tested against:</p>
 <ul>
 <li><code>tests/test_export.py</code> checks that the file reproduces the model's
-  energies and forces, <code>tests/test_export_mp.py</code> the same for
-  message-passing models;</li>
+  energies and forces, <code>tests/test_export_mp.py</code> and <code>tests/test_export_x.py</code>
+  the same for message-passing models and MIRAP-X;</li>
 <li><code>kokkos/check/check_lammps.py</code> checks LAMMPS against the file
   (<a href="../../installation/#3-check-the-build">Installation § Check the build</a>).</li>
 </ul>
@@ -1767,7 +1835,7 @@ exported as an AOTInductor package: the PyTorch model with its
 force backward, compiled ahead of time for one device and precision, run
 by libtorch without Python (<code>pair_style mirap/torch</code>,
 <a href="../../md/mirap-x/#miraptorch">MIRAP-X in LAMMPS § mirap/torch</a>).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mirap<span class="w"> </span>export_pt2<span class="w"> </span>run/mirap_final.pt<span class="w"> </span>model.pt2<span class="w"> </span>--composition<span class="w"> </span>Cr<span class="w"> </span>Co<span class="w"> </span>Ni<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--dtype<span class="w"> </span>float32
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mirap<span class="w"> </span>export_pt2<span class="w"> </span>run/mirap_final.pt<span class="w"> </span>model.pt2<span class="w"> </span>--composition<span class="w"> </span>Cr<span class="w"> </span>Co<span class="w"> </span>Ni<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--dtype<span class="w"> </span>float32
 </code></pre></div>
 <table>
 <thead>

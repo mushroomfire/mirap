@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/reference/model-file/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/reference/model-file/">
       
       
         <link rel="prev" href="../export/">
@@ -1347,6 +1347,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1483,6 +1494,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1601,8 +1623,8 @@ Python reader (<code>mirap.export.read_mirap</code>) parse the same format, and
 models with message layers (announced by <code>message_layers</code>).</p>
 <h2 id="models-with-magnetic-moments">Models with magnetic moments<a class="headerlink" href="#models-with-magnetic-moments" title="Permanent link">&para;</a></h2>
 <p>A model with <a href="../../guide/input-parameters/#magnetic-moments-spin"><code>spin</code></a> has the
-header <code>mirap 5</code> and these further keywords. The Python reader takes both
-headers; the LAMMPS pair style reads <code>mirap 4</code> only and refuses the file.</p>
+header <code>mirap 5</code> and these further keywords. The Python reader and MDAPY take
+every header; the LAMMPS pair style reads <code>mirap 4</code> only and refuses the file.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>mirap 5                               instead of `mirap 4`: moments are an input
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>..
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>coef_ang ..
@@ -1625,6 +1647,29 @@ headers; the LAMMPS pair style reads <code>mirap 4</code> only and refuses the f
 <p>The input is the moment <span class="arithmatex">\(\mathbf m_i\)</span> of every atom (μB), the output besides the
 forces <span class="arithmatex">\(-\partial E/\partial\mathbf m_i\)</span> (eV/μB). The spin features are given term by
 term in the docstring of <code>mirap/export.py</code>.</p>
+<h2 id="mirap-x">MIRAP-X<a class="headerlink" href="#mirap-x" title="Permanent link">&para;</a></h2>
+<p>A model with <a href="../../guide/input-parameters/#mirap-x-xnet"><code>xnet</code></a> has the header
+<code>mirap 6</code>. Its equivariant layers follow <code>q_inv_std</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mirap 6                               instead of `mirap 4`
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>..
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>q_inv_std ..
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>equivariant C L M n K H h F           channels, degree, orders m &lt;= M, layers, basis size,
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>                                      width of the edge embedding, heads, hidden width of
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>                                      the feed-forward net
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>cutoff r_X                            the layers see the angular pairs with r &lt; r_X
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>init C*D + T*C numbers                W, b per element
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>paths n                               products of degrees l1, l2 -&gt; l3
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>  l1 l2 l3 nnz                        + nnz rows: a b k g
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>layer k                               (k = 1..n) the numbers of the layer, in the order of
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>                                      the docstring of `mirap/export.py`
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>out (L+1)*C numbers                   scales of the last norm
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>experts ..                            or fitting: D_fit = D + C
+</code></pre></div>
+<p>The matrices of these layers are stored <code>[out][in]</code>, unlike those of the fitting
+net, and all numbers of the file have 17 significant digits. The docstring of
+<code>mirap/export.py</code> lists the blocks of a layer and its equations;
+<code>mirap.export.energy_from_file</code> evaluates them. There are no message layers and
+no magnetic moments in such a file.</p>
 
 
 

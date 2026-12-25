@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/md/mdapy/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/md/mdapy/">
       
       
         <link rel="prev" href="../lammps/">
@@ -1059,6 +1059,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new-from-240rc1-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New from 2.4.0rc1 on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1121,6 +1138,17 @@
     <span class="md-ellipsis">
       
         Descriptors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
       
     </span>
   </a>
@@ -1580,6 +1608,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new-from-240rc1-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New from 2.4.0rc1 on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1642,6 +1687,17 @@
     <span class="md-ellipsis">
       
         Descriptors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mirap-x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MIRAP-X
       
     </span>
   </a>
@@ -1717,7 +1773,7 @@ thermal conductivity and more. It has two calculators for them:</p>
 <tbody>
 <tr>
 <td>models</td>
-<td>S, M, L, XL and the models you train with these or other local and message-passing architectures</td>
+<td>S, M, L, XL and the models you train with these or other local and message-passing architectures; <a href="#mirap-x">X</a> on a GPU</td>
 <td>all, X included</td>
 </tr>
 <tr>
@@ -1737,7 +1793,8 @@ thermal conductivity and more. It has two calculators for them:</p>
 </tr>
 </tbody>
 </table>
-<p>Take <code>MIRAP</code> for every model it runs: it is faster. <code>Torch</code> is for X.</p>
+<p>Take <code>MIRAP</code> for every model it runs: it is faster. <code>Torch</code> is for X on a CPU, or with
+an MDAPY that does not read its model file yet.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mdapy&gt;=2.3.1"</span><span class="w">           </span><span class="c1"># CPUs</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mdapy[cuda12]&gt;=2.3.1"</span><span class="w">   </span><span class="c1"># NVIDIA GPUs (CUDA 12)</span>
@@ -1750,6 +1807,27 @@ pip installs only when it is named:</p>
 </code></pre></div>
 <p>MDAPY does not need mirap: it reads the model file or the package only. <code>Torch</code> needs
 PyTorch.</p>
+<h3 id="new-from-240rc1-on">New from 2.4.0rc1 on<a class="headerlink" href="#new-from-240rc1-on" title="Permanent link">&para;</a></h3>
+<p>MDAPY 2.4.0rc1, the next pre-release (<code>pip install --pre "mdapy[cuda12]"</code> once it is out), adds for MIRAP
+models:</p>
+<ul>
+<li><strong>Training without PyTorch.</strong> <code>mdapy.mlip.train_mirap</code> trains the sizes S, M, L and XL on one NVIDIA
+  GPU with the recipe of <code>mirap train</code>, reads its input files, and writes the same <code>mirap.txt</code>
+  (<a href="https://mushroomfire.github.io/mdapy/mlip/training/">training</a>).</li>
+<li><strong>Fine-tuning.</strong> <code>train_mirap(..., start="mirap-m-omat.npz")</code> starts from a pretrained model that
+  <a href="../../reference/export/#parameters-for-fine-tuning-in-mdapy"><code>mirap export --training</code></a> has converted,
+  or from an earlier training of its own.</li>
+<li><strong>Active learning.</strong> <code>mdapy.mlip.ActiveLearning</code> runs the rounds of labels, training and dynamics, in
+  one process or as Slurm jobs (<a href="https://mushroomfire.github.io/mdapy/mlip/active-learning/">active learning</a>).</li>
+<li><strong><a href="#mirap-x">MIRAP-X</a> on the GPU</strong> from its model file, without PyTorch and with far less memory than
+  <code>Torch</code>.</li>
+<li><strong>Less memory and time on several GPUs.</strong> S, M, L and XL need only the ghosts within one cutoff.</li>
+<li><strong>A fix for several GPUs.</strong> Since MDAPY 2.3.0, dynamics on several GPUs in a slanted box, such as a
+  hexagonal cell, could give wrong forces with atoms exactly on a face of the box, above all where atoms
+  are held there. Its release notes tell which runs to repeat.</li>
+</ul>
+<p>Take mirap for the training of X and of models with several message layers, magnetic moments or charge,
+for training on several GPUs, and for the extrapolation grades.</p>
 <h2 id="the-model">The model<a class="headerlink" href="#the-model" title="Permanent link">&para;</a></h2>
 <p>A pretrained model comes from the releases of
 <a href="https://github.com/mushroomfire/MIRAP_models">MIRAP_models</a> as a compressed model
@@ -1842,7 +1920,7 @@ on the CPU or with a GPU each, and gives the run of one process:</p>
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>srun<span class="w"> </span>-n<span class="w"> </span><span class="m">8</span><span class="w"> </span>--gpus-per-task<span class="o">=</span><span class="m">1</span><span class="w"> </span>--mpi<span class="o">=</span>pmix<span class="w"> </span>python<span class="w"> </span>md.py<span class="w">    </span><span class="c1"># 8 GPUs under Slurm</span>
 </code></pre></div>
 <p>Each process computes its atoms and the ghosts around them, within twice the cutoff
-and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL), and mixes
+and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL; from 2.4.0rc1 on, 6 Å on GPUs), and mixes
 the experts for the composition of all the atoms. See
 <a href="https://mushroomfire.github.io/mdapy/simulation/processes/">MDAPY on many processes</a>.</p>
 <h2 id="descriptors">Descriptors<a class="headerlink" href="#descriptors" title="Permanent link">&para;</a></h2>
@@ -1851,14 +1929,26 @@ the experts for the composition of all the atoms. See
 <p>The input of the fitting net for each atom, as <code>mirap descriptor --level fit</code>
 (<a href="../../tutorials/active-learning/#descriptors">Descriptors</a>). MDAPY's analyses of descriptors take
 them, e.g. to choose frames for training.</p>
+<h2 id="mirap-x">MIRAP-X<a class="headerlink" href="#mirap-x" title="Permanent link">&para;</a></h2>
+<p>A model with MIRAP-X layers has a model file too, which <code>mirap export</code> writes from its
+checkpoint:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mirap<span class="w"> </span><span class="nb">export</span><span class="w"> </span>mirap-x-omat.pt<span class="w"> </span>mirap-x-omat.txt.xz
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">MIRAP</span><span class="p">(</span><span class="s2">"mirap-x-omat.txt.xz"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+</code></pre></div>
+<p>It needs an NVIDIA GPU and MDAPY <a href="#new-from-240rc1-on">2.4.0rc1</a> or newer, whose kernels are made for the
+size of the preset <code>"X"</code>: 64 channels, <code>l_max</code> 4 and 4 heads, with any number of layers.
+Composition experts are merged for the system, as for the other models. <code>descriptors</code>
+and the per-atom virials of the heat flux are not available. Everything else, and every
+other size, runs through <code>Torch</code>:</p>
 <h2 id="every-model-through-pytorch">Every model through PyTorch<a class="headerlink" href="#every-model-through-pytorch" title="Permanent link">&para;</a></h2>
 <p><code>mirap export_pt2 --mdapy</code> compiles a model of any kind, X included, into a package for
 MDAPY's calculator <code>Torch</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mirap<span class="w"> </span>export_pt2<span class="w"> </span>mirap-x-omat.pt<span class="w"> </span>x.pt2<span class="w"> </span>--mdapy<span class="w"> </span>--composition<span class="w"> </span>Cr<span class="w"> </span>Co<span class="w"> </span>Ni<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--dtype<span class="w"> </span>float32
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>mirap<span class="w"> </span>export_pt2<span class="w"> </span>mirap-x-omat.pt<span class="w"> </span>x.pt2<span class="w"> </span>--mdapy<span class="w"> </span>--composition<span class="w"> </span>Cr<span class="w"> </span>Co<span class="w"> </span>Ni<span class="w"> </span>--device<span class="w"> </span>cuda<span class="w"> </span>--dtype<span class="w"> </span>float32
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.calculators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Torch</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">Torch</span><span class="p">(</span><span class="s2">"x.pt2"</span><span class="p">)</span>   <span class="c1"># in place of MIRAP(...) on this page</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.calculators</span><span class="w"> </span><span class="kn">import</span> <span class="n">Torch</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">Torch</span><span class="p">(</span><span class="s2">"x.pt2"</span><span class="p">)</span>   <span class="c1"># in place of MIRAP(...) on this page</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1895,16 +1985,16 @@ per-atom virials of the heat flux are those of <code>MIRAP</code> only.</p>
 <p>A model with <a href="../../guide/input-parameters/#magnetic-moments-spin"><code>spin</code></a> runs like any
 other: training writes its <code>mirap.txt</code>, <code>mirap export</code> that of a checkpoint. The moments
 are the column <code>magmoms</code> of the system:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.build</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_crystal</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.calculators</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIRAP</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">MIRAP</span><span class="p">(</span><span class="s2">"run/mirap.txt"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="n">iron</span> <span class="o">=</span> <span class="n">build_crystal</span><span class="p">(</span><span class="s2">"bcc"</span><span class="p">,</span> <span class="mf">2.84</span><span class="p">,</span> <span class="n">elements</span><span class="o">=</span><span class="s2">"Fe"</span><span class="p">,</span> <span class="n">repeat</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="n">iron</span> <span class="o">=</span> <span class="n">iron</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">magmoms</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.2</span><span class="p">],</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">iron</span><span class="p">),</span> <span class="mi">1</span><span class="p">)))</span>   <span class="c1"># μB</span>
-<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="n">result</span> <span class="o">=</span> <span class="n">potential</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">iron</span><span class="p">,</span> <span class="p">(</span><span class="s2">"energy"</span><span class="p">,</span> <span class="s2">"forces"</span><span class="p">,</span> <span class="s2">"virial"</span><span class="p">,</span> <span class="s2">"mforces"</span><span class="p">))</span>
-<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="n">result</span><span class="o">.</span><span class="n">mforces</span>           <span class="c1"># (N, 3) -dE/dm, eV/μB</span>
-<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="n">potential</span><span class="o">.</span><span class="n">moment_range</span>   <span class="c1"># the largest moment of each element in the training data, μB</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.build</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_crystal</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">mdapy.calculators</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIRAP</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">MIRAP</span><span class="p">(</span><span class="s2">"run/mirap.txt"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">iron</span> <span class="o">=</span> <span class="n">build_crystal</span><span class="p">(</span><span class="s2">"bcc"</span><span class="p">,</span> <span class="mf">2.84</span><span class="p">,</span> <span class="n">elements</span><span class="o">=</span><span class="s2">"Fe"</span><span class="p">,</span> <span class="n">repeat</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="n">iron</span> <span class="o">=</span> <span class="n">iron</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">magmoms</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.2</span><span class="p">],</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">iron</span><span class="p">),</span> <span class="mi">1</span><span class="p">)))</span>   <span class="c1"># μB</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">result</span> <span class="o">=</span> <span class="n">potential</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">iron</span><span class="p">,</span> <span class="p">(</span><span class="s2">"energy"</span><span class="p">,</span> <span class="s2">"forces"</span><span class="p">,</span> <span class="s2">"virial"</span><span class="p">,</span> <span class="s2">"mforces"</span><span class="p">))</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="n">result</span><span class="o">.</span><span class="n">mforces</span>           <span class="c1"># (N, 3) -dE/dm, eV/μB</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="n">potential</span><span class="o">.</span><span class="n">moment_range</span>   <span class="c1"># the largest moment of each element in the training data, μB</span>
 </code></pre></div>
 <p>The moments, directions and sizes, move in MDAPY's
 <a href="https://mushroomfire.github.io/mdapy/simulation/spin-lattice/">spin-lattice dynamics</a>.
@@ -1926,7 +2016,7 @@ on the CPU or one GPU. <code>pair_style mirap/kk</code> does not run them.</p>
 <tr>
 <td>models</td>
 <td>S, M, L, XL and own models (not X), without magnetic moments</td>
-<td>S, M, L, XL and own models (not X)</td>
+<td>S, M, L, XL and own models; X on a GPU</td>
 <td>all, X included</td>
 <td>all, X included, without magnetic moments</td>
 </tr>

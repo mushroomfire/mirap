@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/guide/input-parameters/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/guide/input-parameters/">
       
       
         <link rel="prev" href="../training-data/">
@@ -946,6 +946,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#total-charge-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Total charge (charge)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#message-passing-mp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1844,6 +1855,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#total-charge-charge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Total charge (charge)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#message-passing-mp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2494,6 +2516,86 @@ use <code>mole_experts = 8</code>.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="total-charge-charge">Total charge (<code>charge</code>)<a class="headerlink" href="#total-charge-charge" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Experimental</p>
+<p>Models with charge are not yet validated on first-principles data of real materials. The keys, the
+file format and the results may change in any version: do not rely on them for production work.</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>charge</code></td>
+<td><code>null</code></td>
+<td>Experimental. A table (<code>[model.charge]</code>, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. <code>null</code>: without charge.</td>
+</tr>
+</tbody>
+</table>
+<p><code>[model.charge]</code> needs the key <code>charge</code> of the frames (<a href="../training-data/#total-charge">training data</a>). It is
+combined with message layers (<code>mp</code>), experts and <code>spin</code>, not with MIRAP-X, and is trained without <code>compile</code>. The keys:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>method</code></td>
+<td><code>"integer"</code></td>
+<td><code>"integer"</code>: whole electrons on donor and acceptor levels that depend on the environment, with their screened Coulomb energy. <code>"equilibrated"</code>: atomic charges that minimise a quadratic energy. <code>"embedding"</code>: the total charge as a feature of every atom, without atomic charges and Coulomb energy.</td>
+</tr>
+<tr>
+<td><code>dielectric</code></td>
+<td><code>null</code></td>
+<td>The static dielectric constant of the material. Required except for <code>"embedding"</code>.</td>
+</tr>
+<tr>
+<td><code>width</code></td>
+<td><code>1.0</code></td>
+<td>Gaussian width of the atomic charges (Å).</td>
+</tr>
+<tr>
+<td><code>smearing</code></td>
+<td><code>0.05</code></td>
+<td>Electronic temperature kT of the charge states (eV). Where the lowest state changes, the energy and the charges go over smoothly within a few kT of energy difference. A smaller value makes the change sharper, so dynamics through it need shorter steps. A charge that g equal atoms share has the entropy term -kT ln g. <code>"integer"</code> only.</td>
+</tr>
+<tr>
+<td><code>states</code></td>
+<td><code>"all"</code></td>
+<td>The sum over the charge states. <code>"all"</code>: every state of the cell, for up to about five defects. <code>"defects"</code>: for up to about 30 defects; exact within each defect and for two near ones, otherwise the positions of electrons in different defects are uncorrelated. Limits of <code>"defects"</code>: the energy of the cell can be off by about 1 meV, also in cells with an edge of about 7 Å, and by several meV with many charged defects about 5 Å apart; where three or more defects come within about 5 Å of each other and merge into one, it can jump by several meV. <code>"integer"</code> only.</td>
+</tr>
+<tr>
+<td><code>neurons</code></td>
+<td><code>[64]</code></td>
+<td>Hidden layers of the net of the levels.</td>
+</tr>
+<tr>
+<td><code>gap</code></td>
+<td><code>4.0</code></td>
+<td>Smallest energy of moving an electron between two atoms at the start of the training (eV; the largest <code>host_gap</code> of the data if that is more). <code>"integer"</code> only.</td>
+</tr>
+<tr>
+<td><code>pair_cutoff</code></td>
+<td><code>4.5</code></td>
+<td>Range of the learned part of the interaction of two charges beside the Coulomb energy (Å; 0: none). <code>"integer"</code> only.</td>
+</tr>
+<tr>
+<td><code>neutral_default</code></td>
+<td><code>false</code></td>
+<td>A frame without the key <code>charge</code>: <code>false</code>, an error; <code>true</code>, a neutral cell.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="message-passing-mp">Message passing (<code>mp</code>)<a class="headerlink" href="#message-passing-mp" title="Permanent link">&para;</a></h3>
 <p><code>[model.mp]</code> adds message layers: each atom passes a feature vector
 <span class="arithmatex">\(\mathbf h\)</span> (<span class="arithmatex">\(k\)</span> = <code>channels</code> numbers) to its neighbours within the message
@@ -2872,6 +2974,11 @@ are split over the sets in proportion to their share of an epoch.</p>
 <td>Models with <code>spin</code>: weight of the mean per-atom norm of the magnetic-force error (eV/μB).</td>
 </tr>
 <tr>
+<td><code>lambda_host</code></td>
+<td><code>5.0</code></td>
+<td>Models with <code>charge</code>, method <code>"integer"</code>: weight of the depth (eV, mean per atom) to which the levels of the atoms of frames without defects (the key <code>host_gap</code> of the <a href="../training-data/#total-charge">training data</a>) lie inside the band gap; the term is zero once they are outside.</td>
+</tr>
+<tr>
 <td><code>energy_loss</code></td>
 <td><code>"mae"</code></td>
 <td><code>"squared"</code>: the energy term is the squared energy error per atom over twice its running MAE, so a frame k times worse than the typical one is weighed k times as much (rare configurations with large errors, e.g. a defect path among many bulk frames); the <code>lambda_e</code> of an MAE run applies unchanged.</td>
@@ -2973,7 +3080,7 @@ are split over the sets in proportion to their share of an epoch.</p>
 <tr>
 <td><code>init_from</code></td>
 <td><code>null</code></td>
-<td>Start from this checkpoint: its architecture, weights, descriptor scaling and element references. The <code>[model]</code> table may then be omitted; if given, it must equal the checkpoint's. The optimiser and the schedule start afresh.</td>
+<td>Start from this checkpoint: its architecture, weights, descriptor scaling and element references. The <code>[model]</code> table may then be omitted; if given, it must equal the checkpoint's, but may add <code>spin</code> or <code>charge</code> to a checkpoint without them. The optimiser and the schedule start afresh.</td>
 </tr>
 <tr>
 <td><code>init_scaling</code></td>

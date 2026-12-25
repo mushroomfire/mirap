@@ -12,7 +12,7 @@
         <meta name="author" content="Yongchao Wu">
       
       
-        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.1/md/">
+        <link rel="canonical" href="https://mushroomfire.github.io/mirap/1.2/md/">
       
       
         <link rel="prev" href="../guide/prediction/">
@@ -1567,7 +1567,7 @@ engine to use depends on the model:</p>
 <tr>
 <td>X (MIRAP-X layers)</td>
 <td><code>pair_style mliap unified</code> or <code>pair_style mirap/torch</code> (<a href="mirap-x/">MIRAP-X in LAMMPS</a>)</td>
-<td>MDAPY's <code>Torch</code> (<a href="mdapy/#every-model-through-pytorch">MIRAP in MDAPY</a>), <code>MIRAPMDCalculator</code></td>
+<td>MDAPY's <code>MIRAP</code> on a GPU (<a href="mdapy/#mirap-x">MIRAP in MDAPY</a>) or <code>Torch</code> (<a href="mdapy/#every-model-through-pytorch">compiled PyTorch</a>), <code>MIRAPMDCalculator</code></td>
 </tr>
 </tbody>
 </table>
@@ -1583,7 +1583,8 @@ engine to use depends on the model:</p>
 <li><strong>MDAPY</strong> (<code>mdapy.calculators.MIRAP</code>) reads the same model file as <code>mirap/kk</code>
   and runs it on CPUs or NVIDIA GPUs, one or many, in MDAPY's molecular dynamics and
   property workflows (elastic constants, phonons, defects, ...), with neither LAMMPS
-  nor PyTorch. Its calculator <code>Torch</code> runs X there, as a compiled PyTorch model.</li>
+  nor PyTorch. It runs X on a GPU from its own model file, or as a compiled PyTorch
+  model with the calculator <code>Torch</code>.</li>
 <li><strong>ASE</strong> (<code>MIRAPMDCalculator</code>) suits small systems, quick tests and workflows
   in Python. It runs every model, X included.</li>
 </ul>
