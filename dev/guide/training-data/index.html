@@ -1672,7 +1672,7 @@ self-consistent calculation without constraints is at a minimum of the energy wi
 respect to the moments, so it gives no <code>mforces</code>; its frames train the energy, the forces and the virial at
 their moments. Models without <code>spin</code> ignore both columns.</p>
 <h3 id="total-charge">Total charge<a class="headerlink" href="#total-charge" title="Permanent link">&para;</a></h3>
-<p>A model with <a href="../input-parameters/#total-charge-charge"><code>charge</code></a> reads the key <code>charge=</code> of the frame: the
+<p>A model with <a href="../input-parameters/#total-charge-charge"><code>charge</code></a> (experimental) reads the key <code>charge=</code> of the frame: the
 total charge of the cell in e (+1: one electron removed), 0 for a neutral cell. A frame without it is an error
 unless the model section says <code>neutral_default = true</code>. The energies are the raw ones of the periodic cell with a
 uniform compensating background: the Coulomb energy of the model holds the finite-size term, so an energy with a

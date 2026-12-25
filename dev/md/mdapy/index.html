@@ -1059,6 +1059,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new-from-240rc1-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New from 2.4.0rc1 on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1591,6 +1608,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Install">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#new-from-240rc1-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New from 2.4.0rc1 on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1773,6 +1807,27 @@ pip installs only when it is named:</p>
 </code></pre></div>
 <p>MDAPY does not need mirap: it reads the model file or the package only. <code>Torch</code> needs
 PyTorch.</p>
+<h3 id="new-from-240rc1-on">New from 2.4.0rc1 on<a class="headerlink" href="#new-from-240rc1-on" title="Permanent link">&para;</a></h3>
+<p>MDAPY 2.4.0rc1, the next pre-release (<code>pip install --pre "mdapy[cuda12]"</code> once it is out), adds for MIRAP
+models:</p>
+<ul>
+<li><strong>Training without PyTorch.</strong> <code>mdapy.mlip.train_mirap</code> trains the sizes S, M, L and XL on one NVIDIA
+  GPU with the recipe of <code>mirap train</code>, reads its input files, and writes the same <code>mirap.txt</code>
+  (<a href="https://mushroomfire.github.io/mdapy/mlip/training/">training</a>).</li>
+<li><strong>Fine-tuning.</strong> <code>train_mirap(..., start="mirap-m-omat.npz")</code> starts from a pretrained model that
+  <a href="../../reference/export/#parameters-for-fine-tuning-in-mdapy"><code>mirap export --training</code></a> has converted,
+  or from an earlier training of its own.</li>
+<li><strong>Active learning.</strong> <code>mdapy.mlip.ActiveLearning</code> runs the rounds of labels, training and dynamics, in
+  one process or as Slurm jobs (<a href="https://mushroomfire.github.io/mdapy/mlip/active-learning/">active learning</a>).</li>
+<li><strong><a href="#mirap-x">MIRAP-X</a> on the GPU</strong> from its model file, without PyTorch and with far less memory than
+  <code>Torch</code>.</li>
+<li><strong>Less memory and time on several GPUs.</strong> S, M, L and XL need only the ghosts within one cutoff.</li>
+<li><strong>A fix for several GPUs.</strong> Since MDAPY 2.3.0, dynamics on several GPUs in a slanted box, such as a
+  hexagonal cell, could give wrong forces with atoms exactly on a face of the box, above all where atoms
+  are held there. Its release notes tell which runs to repeat.</li>
+</ul>
+<p>Take mirap for the training of X and of models with several message layers, magnetic moments or charge,
+for training on several GPUs, and for the extrapolation grades.</p>
 <h2 id="the-model">The model<a class="headerlink" href="#the-model" title="Permanent link">&para;</a></h2>
 <p>A pretrained model comes from the releases of
 <a href="https://github.com/mushroomfire/MIRAP_models">MIRAP_models</a> as a compressed model
@@ -1865,7 +1920,7 @@ on the CPU or with a GPU each, and gives the run of one process:</p>
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>srun<span class="w"> </span>-n<span class="w"> </span><span class="m">8</span><span class="w"> </span>--gpus-per-task<span class="o">=</span><span class="m">1</span><span class="w"> </span>--mpi<span class="o">=</span>pmix<span class="w"> </span>python<span class="w"> </span>md.py<span class="w">    </span><span class="c1"># 8 GPUs under Slurm</span>
 </code></pre></div>
 <p>Each process computes its atoms and the ghosts around them, within twice the cutoff
-and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL), and mixes
+and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL; from 2.4.0rc1 on, 6 Å on GPUs), and mixes
 the experts for the composition of all the atoms. See
 <a href="https://mushroomfire.github.io/mdapy/simulation/processes/">MDAPY on many processes</a>.</p>
 <h2 id="descriptors">Descriptors<a class="headerlink" href="#descriptors" title="Permanent link">&para;</a></h2>
@@ -1881,7 +1936,7 @@ checkpoint:</p>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">potential</span> <span class="o">=</span> <span class="n">MIRAP</span><span class="p">(</span><span class="s2">"mirap-x-omat.txt.xz"</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
 </code></pre></div>
-<p>It needs an NVIDIA GPU and an MDAPY newer than 2.4.0a2, whose kernels are made for the
+<p>It needs an NVIDIA GPU and MDAPY <a href="#new-from-240rc1-on">2.4.0rc1</a> or newer, whose kernels are made for the
 size of the preset <code>"X"</code>: 64 channels, <code>l_max</code> 4 and 4 heads, with any number of layers.
 Composition experts are merged for the system, as for the other models. <code>descriptors</code>
 and the per-atom virials of the heat flux are not available. Everything else, and every

@@ -1421,10 +1421,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#next-version" class="md-nav__link">
+  <a href="#120" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Next version
+        1.2.0
       
     </span>
   </a>
@@ -1488,10 +1488,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#next-version" class="md-nav__link">
+  <a href="#120" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Next version
+        1.2.0
       
     </span>
   </a>
@@ -1543,21 +1543,21 @@
 <h1 id="release-notes">Release notes<a class="headerlink" href="#release-notes" title="Permanent link">&para;</a></h1>
 <p><code>pip install --upgrade pymirap</code> installs the newest version. Models and inputs of an
 earlier 1.x version work in the later ones.</p>
-<h2 id="next-version">Next version<a class="headerlink" href="#next-version" title="Permanent link">&para;</a></h2>
-<p>In development, not on PyPI yet.</p>
+<h2 id="120">1.2.0<a class="headerlink" href="#120" title="Permanent link">&para;</a></h2>
+<p>25 December 2026.</p>
 <p><strong>New</strong></p>
 <ul>
-<li><strong>Total charge of the cell, a first version.</strong> A model can take the total charge as an
-  input (<a href="../guide/input-parameters/#total-charge-charge"><code>charge</code></a>), for insulators and
-  semiconductors with charged defects, and gives atomic charges. It runs through the ASE
-  calculator. The interface may still change, and there are no pretrained models with
-  charge yet.</li>
 <li><strong>A model file for MIRAP-X.</strong> <code>mirap export</code> writes X as a
   <a href="../reference/model-file/#mirap-x"><code>mirap 6</code> file</a>, which
   <a href="../md/mdapy/#mirap-x">MDAPY's calculator <code>MIRAP</code></a> runs on a GPU without PyTorch.</li>
 <li><strong><code>mirap export MODEL.pt --training MODEL.npz</code></strong> writes the
   <a href="../reference/export/#parameters-for-fine-tuning-in-mdapy">parameters of a model</a> of the sizes S
   to XL for a fine-tuning by MDAPY's trainer, which does not use PyTorch.</li>
+<li><strong>Experimental: total charge of the cell.</strong> A model can take the total charge as an
+  input (<a href="../guide/input-parameters/#total-charge-charge"><code>charge</code></a>), for insulators and
+  semiconductors with charged defects, and gives atomic charges. It is not yet validated on
+  first-principles data of real materials, its interface and its results may change in any
+  version, and there are no pretrained models with charge. It runs through the ASE calculator.</li>
 </ul>
 <p><strong>Faster</strong></p>
 <ul>
@@ -1565,6 +1565,14 @@ earlier 1.x version work in the later ones.</p>
   their own cutoff. For the X preset on a V100, 4,000 atoms, 29 % less time per step and
   17 % less memory, with the same energies and forces.</li>
 </ul>
+<p><strong>Fixed</strong></p>
+<ul>
+<li><code>mirap export_pt2 --mdapy --device cpu</code> of a MIRAP-X model compiles with PyTorch 2.16.</li>
+</ul>
+<p><strong>Coming in MDAPY 2.4.0rc1</strong></p>
+<p>The next pre-release of <a href="../md/mdapy/#new-from-240rc1-on">MDAPY</a> trains and fine-tunes the sizes S, M, L and XL
+on an NVIDIA GPU without PyTorch, runs active learning with them, and runs MIRAP-X on the GPU
+from its model file. The two new files of <code>mirap export</code> above are for it.</p>
 <h2 id="110">1.1.0<a class="headerlink" href="#110" title="Permanent link">&para;</a></h2>
 <p>23 December 2026.</p>
 <p><strong>New</strong></p>

@@ -1799,8 +1799,8 @@ archive that needs no PyTorch to read:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mirap<span class="w"> </span><span class="nb">export</span><span class="w"> </span>mirap-m-omat.pt<span class="w"> </span>--training<span class="w"> </span>mirap-m-omat.npz
 </code></pre></div>
 <p>It is the start of a fine-tuning by the trainer of
-<a href="https://github.com/mushroomfire/mdapy">MDAPY</a> (<code>mdapy.mlip.train_mirap</code>), in a version of
-MDAPY that takes such a start. The archive holds the trained parameters, the energy
+<a href="https://github.com/mushroomfire/mdapy">MDAPY</a> (<code>mdapy.mlip.train_mirap</code>), from MDAPY
+<a href="../../md/mdapy/#new-from-240rc1-on">2.4.0rc1</a> on. The archive holds the trained parameters, the energy
 references and the descriptor scaling under their names in the checkpoint and in its
 precision, and <code>header</code>, a JSON text with the format and its version, the version of mirap
 and the <code>[model]</code> table. All elements and the composition experts are kept.</p>

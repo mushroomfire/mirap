@@ -2517,6 +2517,11 @@ use <code>mole_experts = 8</code>.</p>
 </tbody>
 </table>
 <h3 id="total-charge-charge">Total charge (<code>charge</code>)<a class="headerlink" href="#total-charge-charge" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Experimental</p>
+<p>Models with charge are not yet validated on first-principles data of real materials. The keys, the
+file format and the results may change in any version: do not rely on them for production work.</p>
+</div>
 <table>
 <thead>
 <tr>
@@ -2529,7 +2534,7 @@ use <code>mole_experts = 8</code>.</p>
 <tr>
 <td><code>charge</code></td>
 <td><code>null</code></td>
-<td>A table (<code>[model.charge]</code>, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. <code>null</code>: without charge.</td>
+<td>Experimental. A table (<code>[model.charge]</code>, below): the total charge of the cell is an input of the model, for insulators and semiconductors with charged defects, and the model gives atomic charges. <code>null</code>: without charge.</td>
 </tr>
 </tbody>
 </table>
