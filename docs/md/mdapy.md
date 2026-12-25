@@ -34,9 +34,10 @@ pip install "mdapy[cuda12]==2.4.0a2"   # NVIDIA GPUs (CUDA 12)
 MDAPY does not need mirap: it reads the model file or the package only. `Torch` needs
 PyTorch.
 
-### Coming in 2.4.0rc1
+### New from 2.4.0rc1 on
 
-The next pre-release of MDAPY, not on PyPI yet, adds for MIRAP models:
+MDAPY 2.4.0rc1, the next pre-release (`pip install --pre "mdapy[cuda12]"` once it is out), adds for MIRAP
+models:
 
 - **Training without PyTorch.** `mdapy.mlip.train_mirap` trains the sizes S, M, L and XL on one NVIDIA
   GPU with the recipe of `mirap train`, reads its input files, and writes the same `mirap.txt`
@@ -180,7 +181,7 @@ mirap export mirap-x-omat.pt mirap-x-omat.txt.xz
 potential = MIRAP("mirap-x-omat.txt.xz", device="cuda")
 ```
 
-It needs an NVIDIA GPU and MDAPY [2.4.0rc1](#coming-in-240rc1) or newer, whose kernels are made for the
+It needs an NVIDIA GPU and MDAPY [2.4.0rc1](#new-from-240rc1-on) or newer, whose kernels are made for the
 size of the preset `"X"`: 64 channels, `l_max` 4 and 4 heads, with any number of layers.
 Composition experts are merged for the system, as for the other models. `descriptors`
 and the per-atom virials of the heat flux are not available. Everything else, and every

@@ -33,7 +33,7 @@ earlier 1.x version work in the later ones.
 
 **Coming in MDAPY 2.4.0rc1**
 
-The next pre-release of [MDAPY](md/mdapy.md#coming-in-240rc1) trains and fine-tunes the sizes S, M, L and XL
+The next pre-release of [MDAPY](md/mdapy.md#new-from-240rc1-on) trains and fine-tunes the sizes S, M, L and XL
 on an NVIDIA GPU without PyTorch, runs active learning with them, and runs MIRAP-X on the GPU
 from its model file. The two new files of `mirap export` above are for it.
 
