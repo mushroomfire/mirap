@@ -34,6 +34,28 @@ pip install "mdapy[cuda12]==2.4.0a2"   # NVIDIA GPUs (CUDA 12)
 MDAPY does not need mirap: it reads the model file or the package only. `Torch` needs
 PyTorch.
 
+### Coming in 2.4.0rc1
+
+The next pre-release of MDAPY, not on PyPI yet, adds for MIRAP models:
+
+- **Training without PyTorch.** `mdapy.mlip.train_mirap` trains the sizes S, M, L and XL on one NVIDIA
+  GPU with the recipe of `mirap train`, reads its input files, and writes the same `mirap.txt`
+  ([training](https://mushroomfire.github.io/mdapy/mlip/training/)).
+- **Fine-tuning.** `train_mirap(..., start="mirap-m-omat.npz")` starts from a pretrained model that
+  [`mirap export --training`](../reference/export.md#parameters-for-fine-tuning-in-mdapy) has converted,
+  or from an earlier training of its own.
+- **Active learning.** `mdapy.mlip.ActiveLearning` runs the rounds of labels, training and dynamics, in
+  one process or as Slurm jobs ([active learning](https://mushroomfire.github.io/mdapy/mlip/active-learning/)).
+- **[MIRAP-X](#mirap-x) on the GPU** from its model file, without PyTorch and with far less memory than
+  `Torch`.
+- **Less memory and time on several GPUs.** S, M, L and XL need only the ghosts within one cutoff.
+- **A fix for several GPUs.** Since MDAPY 2.3.0, dynamics on several GPUs in a slanted box, such as a
+  hexagonal cell, could give wrong forces with atoms exactly on a face of the box, above all where atoms
+  are held there. Its release notes tell which runs to repeat.
+
+Take mirap for the training of X and of models with several message layers, magnetic moments or charge,
+for training on several GPUs, and for the extrapolation grades.
+
 ## The model
 
 A pretrained model comes from the releases of
@@ -131,7 +153,7 @@ srun -n 8 --gpus-per-task=1 --mpi=pmix python md.py    # 8 GPUs under Slurm
 ```
 
 Each process computes its atoms and the ghosts around them, within twice the cutoff
-and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL), and mixes
+and the cutoffs of the message layers (12 Å for S, M and L; 24 Å for XL; from 2.4.0rc1 on, 6 Å on GPUs), and mixes
 the experts for the composition of all the atoms. See
 [MDAPY on many processes](https://mushroomfire.github.io/mdapy/simulation/processes/).
 
@@ -158,7 +180,7 @@ mirap export mirap-x-omat.pt mirap-x-omat.txt.xz
 potential = MIRAP("mirap-x-omat.txt.xz", device="cuda")
 ```
 
-It needs an NVIDIA GPU and an MDAPY newer than 2.4.0a2, whose kernels are made for the
+It needs an NVIDIA GPU and MDAPY [2.4.0rc1](#coming-in-240rc1) or newer, whose kernels are made for the
 size of the preset `"X"`: 64 channels, `l_max` 4 and 4 heads, with any number of layers.
 Composition experts are merged for the system, as for the other models. `descriptors`
 and the per-atom virials of the heat flux are not available. Everything else, and every

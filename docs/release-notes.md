@@ -27,6 +27,16 @@ earlier 1.x version work in the later ones.
   their own cutoff. For the X preset on a V100, 4,000 atoms, 29 % less time per step and
   17 % less memory, with the same energies and forces.
 
+**Fixed**
+
+- `mirap export_pt2 --mdapy --device cpu` of a MIRAP-X model compiles with PyTorch 2.16.
+
+**Coming in MDAPY 2.4.0rc1**
+
+The next pre-release of [MDAPY](md/mdapy.md#coming-in-240rc1) trains and fine-tunes the sizes S, M, L and XL
+on an NVIDIA GPU without PyTorch, runs active learning with them, and runs MIRAP-X on the GPU
+from its model file. The two new files of `mirap export` above are for it.
+
 ## 1.1.0
 
 23 December 2026.

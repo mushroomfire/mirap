@@ -139,8 +139,8 @@ mirap export mirap-m-omat.pt --training mirap-m-omat.npz
 ```
 
 It is the start of a fine-tuning by the trainer of
-[MDAPY](https://github.com/mushroomfire/mdapy) (`mdapy.mlip.train_mirap`), in a version of
-MDAPY that takes such a start. The archive holds the trained parameters, the energy
+[MDAPY](https://github.com/mushroomfire/mdapy) (`mdapy.mlip.train_mirap`), from MDAPY
+[2.4.0rc1](../md/mdapy.md#coming-in-240rc1) on. The archive holds the trained parameters, the energy
 references and the descriptor scaling under their names in the checkpoint and in its
 precision, and `header`, a JSON text with the format and its version, the version of mirap
 and the `[model]` table. All elements and the composition experts are kept.
