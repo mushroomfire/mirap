@@ -61,6 +61,8 @@ jobs:
       contents: write
     outputs:
       publish: ${{ steps.pages.outputs.publish }}
+      written: ${{ steps.pages.outputs.written }}
+      artifact: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,6 +119,7 @@ jobs:
         if: steps.which.outputs.version != ''
         run: |
           git fetch origin gh-pages
+          echo "written=$(git rev-parse origin/gh-pages)" >> "$GITHUB_OUTPUT"
           git worktree add pages origin/gh-pages
           rm -f pages/.git
           cp .github/pages/404.html pages/404.html
@@ -128,12 +131,16 @@ jobs:
           fi
 
       - name: Upload the site
+        id: upload
         if: steps.pages.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: pages
 
-  # Publishes what version uploaded.
+  # Publishes what version uploaded. Pages knows a deployment by its build version and takes
+  # no second one of the same. actions/deploy-pages gives the commit of the workflow, which
+  # is the same for a merge and the release made of it; the commit of gh-pages is a new one
+  # after each write.
   deploy:
     if: needs.version.outputs.publish == 'true'
     needs: version
@@ -149,4 +156,24 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.version.outputs.artifact }}
+          WRITTEN: ${{ needs.version.outputs.written }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/pages/deployments"
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
+          echo "::add-mask::$token"
+          gh api -X POST "$api" -F artifact_id="$ARTIFACT" -f pages_build_version="$WRITTEN" \
+            -f oidc_token="$token" > deployment.json
+          echo "page_url=$(jq -r .page_url deployment.json)" >> "$GITHUB_OUTPUT"
+          for i in $(seq 60); do
+            status=$(gh api "$api/$WRITTEN" --jq .status || true)
+            echo "$status"
+            case "$status" in
+              succeed) exit 0 ;;
+              deployment_failed|deployment_content_failed|deployment_cancelled|deployment_lost) exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "the deployment has not ended after 10 minutes"; exit 1
