@@ -1804,10 +1804,10 @@ archive that needs no PyTorch to read:</p>
 references and the descriptor scaling under their names in the checkpoint and in its
 precision, and <code>header</code>, a JSON text with the format and its version, the version of mirap
 and the <code>[model]</code> table. All elements and the composition experts are kept.</p>
-<p>Models with MIRAP-X layers, magnetic moments, charge, several message layers or a
-<a href="../../guide/input-parameters/">ZBL takeover</a> are refused: <a href="../../tutorials/fine-tuning/">fine-tune</a>
-these with <code>mirap train</code>. Of the released models of the sizes S to XL, those trained on
-MPtrj and on SPICE have a takeover.</p>
+<p>A model with a <a href="../../guide/input-parameters/">ZBL takeover</a> keeps its windows; the released
+models of the sizes S to XL trained on MPtrj and on SPICE have one.</p>
+<p>Models with MIRAP-X layers, magnetic moments, charge or several message layers are refused:
+<a href="../../tutorials/fine-tuning/">fine-tune</a> these with <code>mirap train</code>.</p>
 <h2 id="mirap-x">MIRAP-X<a class="headerlink" href="#mirap-x" title="Permanent link">&para;</a></h2>
 <p><code>mirap export</code> writes a model with MIRAP-X layers as a <code>mirap 6</code> file, with the
 same options: <code>--elements</code>, <code>--composition</code> and compressed names. The element
