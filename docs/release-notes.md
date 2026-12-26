@@ -5,6 +5,11 @@ earlier 1.x version work in the later ones.
 
 ## Next version
 
+**New**
+
+- [`mirap export --training`](reference/export.md#parameters-for-fine-tuning-in-mdapy) converts
+  models with a ZBL takeover too, such as the released ones of MPtrj and SPICE.
+
 **Fixed**
 
 - A training with [`zbl_takeover = "auto"`](guide/input-parameters.md) resumes with its own

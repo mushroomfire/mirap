@@ -1228,11 +1228,12 @@ def export_training(checkpoint: str, path: str) -> MIRAPModel:
     layer ``mp.m_mean``, ``mp.m_inv_std``), each under its name in the
     ``state_dict`` and in the precision of the checkpoint. ``header`` is a JSON
     text: ``format`` and its ``version``, the version of ``mirap`` that wrote
-    the file, and ``model``, the resolved configuration.
+    the file, and ``model``, the resolved configuration, of a ZBL takeover with
+    the windows of the model.
 
-    A model with MIRAP-X layers, magnetic moments, charge, several message
-    layers or a ZBL takeover raises ValueError: MDAPY does not train these."""
-    from . import report
+    A model with MIRAP-X layers, magnetic moments, charge or several message
+    layers raises ValueError: MDAPY does not start from these."""
+    from . import report, takeover
     from .train import load_model
 
     saved = torch.load(checkpoint, map_location="cpu", weights_only=False)["state_dict"]
@@ -1240,8 +1241,7 @@ def export_training(checkpoint: str, path: str) -> MIRAPModel:
     has = {"MIRAP-X layers (xnet)": model.xnet is not None,
            "magnetic moments (spin)": model.spin is not None,
            "charge": model.charge is not None,
-           "several message layers (mp.layers)": len(model.mp_stack) > 1,
-           "a ZBL takeover (zbl_takeover)": model.has_takeover}
+           "several message layers (mp.layers)": len(model.mp_stack) > 1}
     has = [what for what, there in has.items() if there]
     if has:
         raise ValueError(f"{checkpoint}: MDAPY does not train a model with {' and '.join(has)}; "
@@ -1249,8 +1249,11 @@ def export_training(checkpoint: str, path: str) -> MIRAPModel:
     arrays = {k: p for k, p in model.named_parameters() if p.numel()}
     arrays.update((k, b) for k, b in model.named_buffers()
                   if k in ("q_mean", "q_inv_std", "mp.m_mean", "mp.m_inv_std"))
+    cfg = dataclasses.asdict(model.cfg)
+    if takeover.is_auto(cfg["zbl_takeover"]):       # a model that saw no data has the default window
+        cfg["zbl_takeover"] = list(takeover.DEFAULT)
     header = {"format": TRAINING_FORMAT, "version": TRAINING_VERSION, "mirap": report.version(),
-              "model": dataclasses.asdict(model.cfg)}
+              "model": cfg}
     # written whole, then renamed
     with open(f"{path}.tmp", "wb") as f:
         np.savez(f, header=np.array(json.dumps(header)),

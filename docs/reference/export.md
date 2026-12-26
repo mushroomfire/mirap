@@ -145,10 +145,11 @@ references and the descriptor scaling under their names in the checkpoint and in
 precision, and `header`, a JSON text with the format and its version, the version of mirap
 and the `[model]` table. All elements and the composition experts are kept.
 
-Models with MIRAP-X layers, magnetic moments, charge, several message layers or a
-[ZBL takeover](../guide/input-parameters.md) are refused: [fine-tune](../tutorials/fine-tuning.md)
-these with `mirap train`. Of the released models of the sizes S to XL, those trained on
-MPtrj and on SPICE have a takeover.
+A model with a [ZBL takeover](../guide/input-parameters.md) keeps its windows; the released
+models of the sizes S to XL trained on MPtrj and on SPICE have one.
+
+Models with MIRAP-X layers, magnetic moments, charge or several message layers are refused:
+[fine-tune](../tutorials/fine-tuning.md) these with `mirap train`.
 
 ## MIRAP-X
 
