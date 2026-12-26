@@ -21,7 +21,9 @@ BASE = dict(type_names=TYPES, cutoff_radial=4.5, cutoff_angular=4.0, widths=[8, 
             neurons=[16, 8], type_embedding_dim=4, film_modes=2, probe_ranks=[3, 2])
 MP = dict(channels=8, l_max=3, widths=[8, 6, 4, 4], probe_ranks=[3, 2, 4])   # the last degree without probes
 CASES = {"local": {}, "zbl": dict(zbl=2.2, zbl_typewise_factor=0.7, zbl_pairs={"Co-Ni": [1.5, 2.9]}),
-         "experts": dict(mole_experts=3), "xl": dict(mole_experts=2, mp=MP)}
+         "experts": dict(mole_experts=3), "xl": dict(mole_experts=2, mp=MP),
+         "takeover": dict(zbl=2.2, zbl_takeover=[0.8, 1.0], zbl_takeover_pairs={"Co-Ni": [2.0, 2.6]}, mp=MP),
+         "auto": dict(zbl=2.2, zbl_takeover="auto")}
 
 
 def _saved(path, dtype=F64, **kw):
@@ -52,6 +54,8 @@ def test_the_archive_gives_the_model_back(tmp_path, case, dtype):
     assert set(arrays) == {k for k, v in state.items() if v.numel()}
     for name, x in arrays.items():
         assert x.dtype == state[name].numpy().dtype and np.array_equal(x, state[name].numpy()), name
+    windows = CASES[case].get("zbl_takeover")
+    assert header["model"]["zbl_takeover"] == ([0.5, 0.6] if windows == "auto" else windows)
     # the model from the archive alone
     again = MIRAPModel(MIRAPConfig.from_dict(header["model"]), dtype=dtype)
     missing, extra = again.load_state_dict({k: torch.from_numpy(x) for k, x in arrays.items()}, strict=False)
@@ -69,8 +73,7 @@ def test_the_archive_gives_the_model_back(tmp_path, case, dtype):
     (dict(spin={}), "magnetic moments"),
     (dict(charge=dict(dielectric=5.0, neurons=[8])), "charge"),
     (dict(mp=dict(MP, layers=[{}, {}])), "several message layers"),
-    (dict(zbl=2.2, zbl_takeover=[0.8, 1.0]), "a ZBL takeover"),
-    (dict(spin={}, zbl=2.2, zbl_takeover=[0.8, 1.0]), r"magnetic moments \(spin\) and a ZBL takeover")])
+    (dict(spin={}, mp=dict(MP, layers=[{}, {}])), r"magnetic moments \(spin\) and several message layers")])
 def test_models_that_mdapy_does_not_train_are_refused(tmp_path, given, what):
     _saved(tmp_path / "m.pt", **given)
     with pytest.raises(ValueError, match=f"does not train a model with {what}"):
