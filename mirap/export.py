@@ -94,8 +94,8 @@ layers has them between ``q_inv_std`` and ``fitting``:
       cutoff r_M
       basis K
       widths L+1 W_0 .. W_L               degree l uses channels c < W_l of Φ and h
-      coef T*T*K*W_r numbers              [a][b][k][c], W_r = max W_l: Φ^{ab}_c =
-                                          χ Σ_k C^{ab}_kc f_k (the same entries for every pair)
+      coef T*T*K*W_r numbers              [a][b][k][c], W_r = max W_l: Φ_c = χ Σ_k C_kc f_k,
+                                          the same entries for every pair a, b
       feature_net H k d_in                h = silu(x W_1 + b_t) W_2 (H > 0) or
                                           x W_1 + b_t (H = 0); x = [q̂, m̂^(1), ..]
                                           (the first d_in columns of the net's input)
@@ -108,7 +108,7 @@ layers has them between ``q_inv_std`` and ``fitting``:
       m_mean D_t numbers
       m_inv_std D_t numbers
 
-The moments are A_i[c, lm] = s_i⁻¹ Σ_j Φ^{t_i t_j}_c(r_ij) Y_lm(r̂_ij) h_j[c]
+The moments are A_i[c, lm] = s_i⁻¹ Σ_j Φ_c(r_ij) Y_lm(r̂_ij) h_j[c]
 (``A[c, 00]`` without the harmonic), s_i = sqrt(Σ_j χ² + 1/4), over the pairs
 with r_ij < r_M; the
 fitting net then reads [q̂, m̂^(1), .., m̂^(n)] (its W_1 has D + Σ D_t rows).

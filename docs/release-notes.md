@@ -14,6 +14,8 @@ earlier 1.x version work in the later ones.
 
 - A training with [`zbl_takeover = "auto"`](guide/input-parameters.md) resumes with its own
   input: it was refused, as the checkpoint holds the windows found at the start.
+- Documentation: the radial functions of the message layers are the same for every pair of
+  elements; two formulas wrote them as dependent on the pair.
 
 ## 1.2.0
 

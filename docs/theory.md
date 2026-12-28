@@ -283,7 +283,7 @@ radial function and a harmonic:
 
 $$
 A^{(t)}_{i,lmc} = \frac{1}{s^\text{M}_i} \sum_{j:\, r_{ij} < r_\text{M}}
-\Phi^{\text{M},\, t_i t_j}_c(r_{ij})\; Y_{lm}(\hat{\mathbf r}_{ij})\; h_{j,c},
+\Phi^\text{M}_c(r_{ij})\; Y_{lm}(\hat{\mathbf r}_{ij})\; h_{j,c},
 \qquad l = 0, \dots, L_\text{M},\quad c = 1, \dots, W^\text{M}_l ,
 $$
 
@@ -295,7 +295,7 @@ where:
   pairs;
 - $Y_{00} = 1$;
 - $\Phi^\text{M}$ has its own basis of `n_basis` functions at $r_\text{M}$,
-  shared by all element pairs: $\Phi_c = \chi \sum_k W_{kc} f_k$.
+  the same for every pair of elements: $\Phi^\text{M}_c = \chi \sum_k W_{kc} f_k$.
 
 The layer's features are the readout of these moments, with its own mix,
 probes and contractions (as above, without the normalisers), or the

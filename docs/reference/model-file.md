@@ -86,11 +86,11 @@ Conventions:
   $[\hat{\mathbf q}, \hat{\mathbf m}^{(1)}, \dots]$:
   $\mathbf h = \mathrm{silu}(\mathbf x W_1 + \mathbf b_{1,t}) W_2$ (or
   $\mathbf x W_1 + \mathbf b_{1,t}$ when `H` is 0). Its moments are
-  $A_i[c, lm] = s_i^{-1} \sum_{j:\,r_{ij} < r_M} \Phi^{t_it_j}_c(r_{ij})\, Y_{lm}(\hat r_{ij})\, h_j[c]$
+  $A_i[c, lm] = s_i^{-1} \sum_{j:\,r_{ij} < r_M} \Phi_c(r_{ij})\, Y_{lm}(\hat r_{ij})\, h_j[c]$
   ($A[c, 00]$ without the harmonic; degree $l$ uses the channels
   $c < W_l$; $s_i = \sqrt{\sum_j \chi^2 + 1/4}$), with
-  $\Phi^{ab}_c = \chi \sum_k C^{ab}_{kc} f_k$ from the `coef` table (the
-  film folded as for layer 1). The readout of the moments uses the same
+  $\Phi_c = \chi \sum_k C_{kc} f_k$ the same for every pair of elements (the
+  `coef` table repeats the same $C$ for each pair). The readout of the moments uses the same
   feature blocks, and $\hat{\mathbf m} = (\mathbf m - \mu)\,/\sigma$ fills
   the next $D_t$ columns of the net's input. The kernel's generated readout
   identifies a layer's program by its own checksum; layers of one
