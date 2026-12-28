@@ -38,10 +38,10 @@ def _orthogonalise(g: torch.Tensor, steps: int = 5) -> torch.Tensor:
     return x.to(g.dtype)
 
 
-def _bundles(shapes: List[Tuple[int, int, int]]) -> List[List[int]]:
+def _bundles(shapes: List[Tuple[int, int, int]], small: float = 2e7) -> List[List[int]]:
     """Which of the matrices, given as (count, rows, columns) with rows <= columns, are filled up to one
     size: from the largest on, as long as this costs at most half as much again as the matrices need, or
-    little enough that a launch of its own would take longer."""
+    less than ``small`` more: work that takes no longer than the launches of one more batch."""
     def work(rows, columns):
         return rows * rows * (columns + rows / 2)
 
@@ -49,7 +49,7 @@ def _bundles(shapes: List[Tuple[int, int, int]]) -> List[List[int]]:
     for i in sorted(range(len(shapes)), key=lambda i: -work(*shapes[i][1:])):
         n, r, c = shapes[i]
         mine = n * work(r, c)
-        if out and work(max(R, r), max(C, c)) * (count + n) <= 1.5 * (own + mine) + 2e7:
+        if out and work(max(R, r), max(C, c)) * (count + n) <= 1.5 * (own + mine) + small:
             out[-1].append(i)
             R, C, count, own = max(R, r), max(C, c), count + n, own + mine
         else:
@@ -72,7 +72,8 @@ def _orthogonalise_many(gs: List[torch.Tensor], steps: int = 5) -> List[torch.Te
             x = x.transpose(-2, -1)
         slices.append(x)
     out: List[torch.Tensor] = [None] * len(gs)
-    for bundle in _bundles([tuple(s.shape) for s in slices]):
+    small = 2e7 if gs[0].device.type == "cpu" else 1e9
+    for bundle in _bundles([tuple(s.shape) for s in slices], small):
         R = max(slices[i].shape[-2] for i in bundle)
         C = max(slices[i].shape[-1] for i in bundle)
         x = torch.cat([torch.nn.functional.pad(slices[i], (0, C - slices[i].shape[-1], 0, R - slices[i].shape[-2]))
