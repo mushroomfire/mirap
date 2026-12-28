@@ -238,6 +238,19 @@ def test_padded_orthogonalisation_is_exact():
         torch.testing.assert_close(u, _orthogonalise(g), atol=1e-5, rtol=1e-4)
 
 
+def test_matrices_of_like_sizes_are_orthogonalised_together():
+    """Large and small matrices go in batches of their own, each matrix once, with the same result."""
+    from mirap.optim import _bundles, _orthogonalise, _orthogonalise_many
+    torch.manual_seed(0)
+    gs = [torch.randn(*s) for s in ((400, 900), (12, 12), (3, 300, 380), (900, 390), (64, 8), (2, 20, 7))]
+    bundles = _bundles([(1, 400, 900), (1, 12, 12), (3, 300, 380), (1, 390, 900), (1, 8, 64), (2, 7, 20)])
+    assert sorted(i for b in bundles for i in b) == list(range(6))
+    assert [0, 3] in bundles and len(bundles) > 1
+    for g, u in zip(gs, _orthogonalise_many(gs)):
+        assert u.shape == g.shape
+        torch.testing.assert_close(u, _orthogonalise(g), atol=1e-5, rtol=1e-3)
+
+
 @pytest.mark.slow
 def test_xyz_test_set_is_evaluated(tmp_path):
     cfg = MIRAPConfig(**dict(type_names=TYPES, cutoff_radial=5.0, cutoff_angular=4.0,

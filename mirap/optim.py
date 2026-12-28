@@ -15,7 +15,7 @@ serves both parameter groups.
 """
 
 import math
-from typing import Iterable, List
+from typing import Iterable, List, Tuple
 
 import torch
 
@@ -38,30 +38,54 @@ def _orthogonalise(g: torch.Tensor, steps: int = 5) -> torch.Tensor:
     return x.to(g.dtype)
 
 
+def _bundles(shapes: List[Tuple[int, int, int]]) -> List[List[int]]:
+    """Which of the matrices, given as (count, rows, columns) with rows <= columns, are filled up to one
+    size: from the largest on, as long as this costs at most half as much again as the matrices need, or
+    little enough that a launch of its own would take longer."""
+    def work(rows, columns):
+        return rows * rows * (columns + rows / 2)
+
+    out, R, C, count, own = [], 0, 0, 0, 0.0
+    for i in sorted(range(len(shapes)), key=lambda i: -work(*shapes[i][1:])):
+        n, r, c = shapes[i]
+        mine = n * work(r, c)
+        if out and work(max(R, r), max(C, c)) * (count + n) <= 1.5 * (own + mine) + 2e7:
+            out[-1].append(i)
+            R, C, count, own = max(R, r), max(C, c), count + n, own + mine
+        else:
+            out.append([i])
+            R, C, count, own = r, c, n, mine
+    return out
+
+
 def _orthogonalise_many(gs: List[torch.Tensor], steps: int = 5) -> List[torch.Tensor]:
-    """:func:`_orthogonalise` of many matrices of different shapes as one
-    batch: every 2-D slice (transposed to wide) is zero-padded to a common
-    shape. Zero rows and columns stay zero through the Newton–Schulz
-    iteration and do not change the norm, so the result is exact, and the
-    iteration costs one set of batched GEMMs instead of one per parameter."""
+    """:func:`_orthogonalise` of many matrices of different shapes in a few
+    batches: the 2-D slices (transposed to wide) of like sizes are zero-padded
+    to a common shape. Zero rows and columns stay zero through the
+    Newton–Schulz iteration and do not change the norm, so the result is
+    exact, and the iteration costs a few sets of batched GEMMs instead of one
+    per parameter."""
     slices = []
     for g in gs:
         x = g.float().reshape(-1, *g.shape[-2:])
         if x.shape[-2] > x.shape[-1]:
             x = x.transpose(-2, -1)
         slices.append(x)
-    R = max(x.shape[-2] for x in slices)
-    C = max(x.shape[-1] for x in slices)
-    x = torch.cat([torch.nn.functional.pad(s, (0, C - s.shape[-1], 0, R - s.shape[-2]))
-                   for s in slices])
-    x = _orthogonalise(x, steps)
-    out, k = [], 0
-    for g, s in zip(gs, slices):
-        y = x[k:k + s.shape[0], :s.shape[-2], :s.shape[-1]]
-        k += s.shape[0]
-        if g.shape[-2] > g.shape[-1]:
-            y = y.transpose(-2, -1)
-        out.append(y.reshape(g.shape).to(g.dtype))
+    out: List[torch.Tensor] = [None] * len(gs)
+    for bundle in _bundles([tuple(s.shape) for s in slices]):
+        R = max(slices[i].shape[-2] for i in bundle)
+        C = max(slices[i].shape[-1] for i in bundle)
+        x = torch.cat([torch.nn.functional.pad(slices[i], (0, C - slices[i].shape[-1], 0, R - slices[i].shape[-2]))
+                       for i in bundle])
+        x = _orthogonalise(x, steps)
+        k = 0
+        for i in bundle:
+            g, s = gs[i], slices[i]
+            y = x[k:k + s.shape[0], :s.shape[-2], :s.shape[-1]]
+            k += s.shape[0]
+            if g.shape[-2] > g.shape[-1]:
+                y = y.transpose(-2, -1)
+            out[i] = y.reshape(g.shape).to(g.dtype)
     return out
 
 
