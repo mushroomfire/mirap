@@ -2052,7 +2052,7 @@ Layer <span class="arithmatex">\(t\)</span> reads the current representation of 
 radial function and a harmonic:</p>
 <div class="arithmatex">\[
 A^{(t)}_{i,lmc} = \frac{1}{s^\text{M}_i} \sum_{j:\, r_{ij} &lt; r_\text{M}}
-\Phi^{\text{M},\, t_i t_j}_c(r_{ij})\; Y_{lm}(\hat{\mathbf r}_{ij})\; h_{j,c},
+\Phi^\text{M}_c(r_{ij})\; Y_{lm}(\hat{\mathbf r}_{ij})\; h_{j,c},
 \qquad l = 0, \dots, L_\text{M},\quad c = 1, \dots, W^\text{M}_l ,
 \]</div>
 <p>where:</p>
@@ -2063,7 +2063,7 @@ A^{(t)}_{i,lmc} = \frac{1}{s^\text{M}_i} \sum_{j:\, r_{ij} &lt; r_\text{M}}
   pairs;</li>
 <li><span class="arithmatex">\(Y_{00} = 1\)</span>;</li>
 <li><span class="arithmatex">\(\Phi^\text{M}\)</span> has its own basis of <code>n_basis</code> functions at <span class="arithmatex">\(r_\text{M}\)</span>,
-  shared by all element pairs: <span class="arithmatex">\(\Phi_c = \chi \sum_k W_{kc} f_k\)</span>.</li>
+  the same for every pair of elements: <span class="arithmatex">\(\Phi^\text{M}_c = \chi \sum_k W_{kc} f_k\)</span>.</li>
 </ul>
 <p>The layer's features are the readout of these moments, with its own mix,
 probes and contractions (as above, without the normalisers), or the

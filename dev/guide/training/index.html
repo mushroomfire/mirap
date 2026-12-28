@@ -1775,8 +1775,7 @@ the preset, advanced and tests only), every file in
   compiled energy-only pass; with several GPUs each rank takes a share).
   <code>mirap_final.pt</code> holds this model, and the <code>final</code> lines give its MAE on
   the validation and test sets.</li>
-<li>With <code>"log_every": N</code> a progress line of the training steps (<code>epoch e/E ·
-  step s/S (x %) · loss · atoms/s · mem · elapsed · left</code>) is shown every N
+<li>With <code>"log_every": N</code> a progress line of the training steps (<code>epoch e/E · step s/S (x %) · loss · atoms/s · mem · elapsed · left</code>) is shown every N
   steps. On a terminal it is refreshed in place; otherwise (sbatch, a log
   file) it is an ordinary log line, appended every N steps. Use it for large
   datasets whose epochs take long (0, the default: the epoch rows only).

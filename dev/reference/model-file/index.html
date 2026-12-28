@@ -1609,11 +1609,11 @@ Python reader (<code>mirap.export.read_mirap</code>) parse the same format, and
   <span class="arithmatex">\([\hat{\mathbf q}, \hat{\mathbf m}^{(1)}, \dots]\)</span>:
   <span class="arithmatex">\(\mathbf h = \mathrm{silu}(\mathbf x W_1 + \mathbf b_{1,t}) W_2\)</span> (or
   <span class="arithmatex">\(\mathbf x W_1 + \mathbf b_{1,t}\)</span> when <code>H</code> is 0). Its moments are
-  <span class="arithmatex">\(A_i[c, lm] = s_i^{-1} \sum_{j:\,r_{ij} &lt; r_M} \Phi^{t_it_j}_c(r_{ij})\, Y_{lm}(\hat r_{ij})\, h_j[c]\)</span>
+  <span class="arithmatex">\(A_i[c, lm] = s_i^{-1} \sum_{j:\,r_{ij} &lt; r_M} \Phi_c(r_{ij})\, Y_{lm}(\hat r_{ij})\, h_j[c]\)</span>
   (<span class="arithmatex">\(A[c, 00]\)</span> without the harmonic; degree <span class="arithmatex">\(l\)</span> uses the channels
   <span class="arithmatex">\(c &lt; W_l\)</span>; <span class="arithmatex">\(s_i = \sqrt{\sum_j \chi^2 + 1/4}\)</span>), with
-  <span class="arithmatex">\(\Phi^{ab}_c = \chi \sum_k C^{ab}_{kc} f_k\)</span> from the <code>coef</code> table (the
-  film folded as for layer 1). The readout of the moments uses the same
+  <span class="arithmatex">\(\Phi_c = \chi \sum_k C_{kc} f_k\)</span> the same for every pair of elements (the
+  <code>coef</code> table repeats the same <span class="arithmatex">\(C\)</span> for each pair). The readout of the moments uses the same
   feature blocks, and <span class="arithmatex">\(\hat{\mathbf m} = (\mathbf m - \mu)\,/\sigma\)</span> fills
   the next <span class="arithmatex">\(D_t\)</span> columns of the net's input. The kernel's generated readout
   identifies a layer's program by its own checksum; layers of one
