@@ -9,6 +9,8 @@ earlier 1.x version work in the later ones.
 
 - [`mirap export --training`](reference/export.md#parameters-for-fine-tuning-in-mdapy) converts
   models with a ZBL takeover too, such as the released ones of MPtrj and SPICE.
+- The Muon update of a training step multiplies matrices of like sizes together instead of
+  filling all of them up to the largest one: less time and memory per step, same result.
 
 **Fixed**
 
